@@ -707,7 +707,9 @@ screenshots, each labelled, with an index). The other documents were updated too
 * **Verification:** the production build and ESLint passed; the UI and client-script tests passed in the full
   run. The complete run passed 187/188 tests; the existing soak threshold failed at 644 ms/week while the
   full suite ran in parallel. The fixed-seed three-season soak passed alone at 382 ms/week median (445 mean).
-  No physical-phone or screenshot verification was available in this run.
+  The Pages deployment for `7e0b3c3` succeeded; cache-busted live `index.html` and `sw.js` returned 200 and
+  contained the matchday panel and shell cache `v30`. No physical-phone or screenshot verification was
+  available in this run.
 
 ## Remaining issues
 * About one header chance in five or six is still struck with the foot. This happens when there is
