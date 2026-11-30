@@ -694,6 +694,21 @@ screenshots, each labelled, with an index). The other documents were updated too
 | Browser: half-start timing, clip log, animation lab, desktop and phone screenshots | Done (numbers above) |
 | Real phone, real GPU | **Not tested** |
 
+## Dashboard and visual refresh (2026-11-30)
+
+* **Change:** the actual Home screen now opens on a matchday fixture panel with generated home/away marks,
+  competition, recent form, league position and direct Line-up/Tactics actions. The table, decision centre,
+  inbox and starting XI remain in the dashboard. Dark and light themes, navigation, cards, buttons, touch
+  targets and the in-match score bug share a greener broadcast palette.
+* **Files:** `public/index.html`, `public/sw.js` (shell cache v30), `README.md`, this changelog and
+  `docs/CLAUDE_HANDOVER.md`; `test/ui.test.js` asserts the matchday panel renders from the current snapshot.
+* **Compatibility:** no simulation, player, save, match result or lineup fields changed. No new packages or
+  external assets were added. The club marks are generated from club names in the UI.
+* **Verification:** the production build and ESLint passed; the UI and client-script tests passed in the full
+  run. The complete run passed 187/188 tests; the existing soak threshold failed at 644 ms/week while the
+  full suite ran in parallel. The fixed-seed three-season soak passed alone at 382 ms/week median (445 mean).
+  No physical-phone or screenshot verification was available in this run.
+
 ## Remaining issues
 * About one header chance in five or six is still struck with the foot. This happens when there is
   no way to get a cross in, such as a turnover right before the shot.

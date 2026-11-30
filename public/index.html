@@ -417,6 +417,114 @@ a.hl{color:var(--bl);text-decoration:none}a.hl:hover{text-decoration:underline}
 .hub-tab{border:1px solid var(--bd);border-radius:20px;padding:7px 14px;margin-bottom:0;background:var(--s2);font-weight:600}
 .hub-tab.on{background:var(--ac);color:#04221d;border-color:var(--ac);font-weight:800}
 .sct{font-size:24px;letter-spacing:.01em}
+/* Matchday visual system: a clearer club identity, stronger hierarchy and touch-friendly controls. */
+:root:not([data-theme="light"]){--bg:#090f0c;--s1:#101913;--s2:#142019;--s3:#1b2a20;--bd:#2b3c31;--bd2:#415746;--tx:#f1f3ea;--dim:#a9b5a8;--mut:#728574;--gr:#a7ec63;--bl:#8ebce2;--rd:#ff7876;--or:#f4bb71;--yw:#f2d16b;--ac:#c9f36b;--gold:#edc775}
+:root[data-theme="light"]{--bg:#f2f3ed;--s1:#fff;--s2:#f7f8f3;--s3:#e8ebe2;--bd:#d8ddd3;--bd2:#c3ccc0;--tx:#172118;--dim:#536351;--mut:#778472;--gr:#387d37;--bl:#28679b;--rd:#c8423e;--or:#a95e15;--yw:#866913;--ac:#3e6d23;--gold:#9a701b}
+:root:not([data-theme="light"]) body{background:radial-gradient(1000px 600px at 84% -15%,rgba(123,159,78,.15),transparent 58%),radial-gradient(850px 520px at -12% 105%,rgba(36,106,68,.16),transparent 60%),linear-gradient(180deg,#0d1510,#080d0a)}
+:root:not([data-theme="light"]) .sb{background:linear-gradient(180deg,#111c14,#0c130e);border-color:#2a3a2d}
+:root:not([data-theme="light"]) .tb{background:rgba(12,19,14,.94);backdrop-filter:blur(12px)}
+:root:not([data-theme="light"]) .card,:root:not([data-theme="light"]) .kpi{background:linear-gradient(145deg,#131e16,#101812);border-color:#29392d;box-shadow:0 8px 24px rgba(0,0,0,.16)}
+:root:not([data-theme="light"]) .mbox{background:linear-gradient(180deg,#17231a,#101711);border-color:#3d5140}
+:root[data-theme="light"] .card,:root[data-theme="light"] .kpi{background:#fff;border-color:#dce2d8;box-shadow:0 6px 18px rgba(31,48,28,.06)}
+:root[data-theme="light"] .sb{background:linear-gradient(180deg,#f9fbf6,#eef2e9)}
+:root[data-theme="light"] .tb,:root[data-theme="light"] #bottomBar{background:rgba(250,252,247,.96)!important}
+html{scrollbar-color:var(--bd2) transparent}
+button,.btn,a{transition:color .16s ease,background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 65%,transparent);outline-offset:2px}
+.sb{width:226px}
+.sb-head{height:60px;padding:0 18px}
+.sb-logo{font-size:17px;letter-spacing:.16em;color:var(--tx)}
+.sb-logo::before{content:'';display:inline-block;width:8px;height:8px;margin:0 9px 1px 0;border-radius:50%;background:var(--ac);box-shadow:0 0 12px color-mix(in srgb,var(--ac) 65%,transparent)}
+.sb-club{padding:15px 16px;background:rgba(127,150,110,.045)}
+.sb-badge{width:40px;height:44px;clip-path:polygon(12% 0,88% 0,100% 12%,90% 77%,50% 100%,10% 77%,0 12%);border-radius:0;background:linear-gradient(155deg,var(--ac),#4c7b34);color:#10200e;font-size:16px;box-shadow:0 5px 12px rgba(0,0,0,.2)}
+.sb-cname{font-family:var(--fn);font-size:17px;font-weight:800;letter-spacing:.02em}
+.sb-div{font-family:var(--fm);font-size:9px;letter-spacing:.04em;text-transform:uppercase;margin-top:2px}
+.sb-nav{padding:8px 9px}
+.nv-h{padding:15px 10px 5px;color:var(--mut);font-size:8px}
+.nv{min-height:38px;padding:8px 10px;border:0;border-radius:9px;margin:1px 0;gap:10px;font-size:12.5px}
+.nv:hover{background:rgba(130,160,120,.09)}
+.nv.act{background:color-mix(in srgb,var(--ac) 12%,transparent);color:var(--ac);box-shadow:inset 3px 0 0 var(--ac)}
+.nv-icon{font-size:14px;opacity:.86}
+.sb-bottom{padding:10px 12px;background:rgba(0,0,0,.08)}
+.tb{height:60px;padding:0 22px}
+.tb-stats{gap:22px}
+.tbi{padding-right:18px;border-right:1px solid var(--bd)}
+.tbi:last-child{border-right:0}
+.tbl{font-size:8px;color:var(--mut)}
+.tbv{font-size:12px}
+#sc{padding:24px 30px 100px}
+.sct{font-size:28px;font-weight:800;letter-spacing:.01em}
+.card{border-radius:15px;padding:17px;margin-bottom:15px}
+.ch{font-family:var(--fb);font-size:11px;color:var(--tx);letter-spacing:.045em;padding-bottom:10px;margin-bottom:11px}
+.ch .section-note{font-family:var(--fm);font-size:8px;color:var(--mut);letter-spacing:.12em;margin-left:8px}
+.kpi{border-radius:13px;padding:14px 12px;text-align:left}
+.kpi-v{font-size:27px}
+.kpi-l{font-size:8px;color:var(--mut)}
+.bp{background:linear-gradient(145deg,#a4e65b,#c8f36b);color:#15220d;border:0;box-shadow:0 8px 20px rgba(119,175,63,.2)}
+.bp:hover,.bac:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 10px 24px rgba(119,175,63,.28)}
+.bm{background:linear-gradient(145deg,#a4e65b,#c8f36b);color:#15220d;border:0}
+.bs{background:var(--s3);border-color:var(--bd2)}
+.bac{background:linear-gradient(145deg,#355f37,#4a7943);color:#f5faed;border-color:#6b9660}
+.btn{min-height:36px;border-radius:9px}
+.bsm,.bxs{min-height:28px}
+.hub-tabs{gap:7px;margin:0 0 18px;padding:0 0 4px}
+.hub-tab{padding:8px 14px;border-radius:9px;background:var(--s1);border:1px solid var(--bd);font-size:12px}
+.hub-tab.on{background:var(--ac);border-color:var(--ac);color:#19250f}
+.hero{border-radius:20px}
+.matchday-hero{position:relative;isolation:isolate;overflow:hidden;padding:20px 24px 17px;min-height:252px;color:#f1f3ea;border:1px solid rgba(202,243,107,.28);background:radial-gradient(900px 320px at 50% 115%,rgba(70,124,56,.36),transparent 64%),linear-gradient(112deg,#14251a 0%,#101a13 48%,#17251a 100%);box-shadow:0 18px 42px rgba(0,0,0,.24)}
+.hero-pitch-lines{position:absolute;z-index:-1;right:-2%;top:7%;width:41%;height:84%;opacity:.19;border:1px solid #c9f36b;border-radius:4px;background:linear-gradient(90deg,transparent 49.7%,#c9f36b 49.7% 50.3%,transparent 50.3%),radial-gradient(ellipse at center,transparent 0 18%,#c9f36b 18.2% 18.6%,transparent 18.8%);pointer-events:none}
+.matchday-top,.matchday-bottom{display:flex;justify-content:space-between;align-items:center;gap:16px;position:relative}
+.matchday-eyebrow,.matchday-meta,.form-label,.matchday-rank{font-family:var(--fm);font-size:9px;letter-spacing:.1em;color:#b6c5ad}
+.matchday-eyebrow{display:flex;align-items:center;gap:8px;color:#d7f2a1;font-weight:700}
+.matchday-eyebrow i{display:block;width:7px;height:7px;background:#b5ef69;border-radius:50%;box-shadow:0 0 11px #b5ef69}
+.matchday-meta{color:#a2b19d}
+.matchday-meta b{color:#688364;margin:0 4px}
+.matchday-fixture{display:grid;grid-template-columns:minmax(0,1fr) 148px minmax(0,1fr);align-items:center;gap:14px;max-width:930px;margin:22px auto 20px;position:relative}
+.matchday-team{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;text-align:center}
+.matchday-team b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fn);font-size:clamp(17px,2vw,24px);font-weight:800;letter-spacing:.015em;color:#e8eee4}
+.matchday-team small,.matchday-vs small{font-family:var(--fm);font-size:8px;letter-spacing:.12em;color:#8a9b87}
+.team-crest{display:flex;align-items:center;justify-content:center;width:52px;height:59px;clip-path:polygon(12% 0,88% 0,100% 12%,90% 76%,50% 100%,10% 76%,0 12%);background:linear-gradient(150deg,hsl(var(--team-hue) 72% 62%),hsl(var(--team-hue) 70% 33%));color:#fff;text-shadow:0 2px 5px rgba(0,0,0,.5);font-family:var(--fn);font-weight:900;font-size:16px;box-shadow:0 7px 18px rgba(0,0,0,.22)}
+.matchday-team.is-club .team-crest{outline:2px solid #d4f28d;outline-offset:3px}
+.matchday-vs{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.matchday-vs>span{font-family:var(--fm);font-size:8px;letter-spacing:.08em;color:#b5c4aa;max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.matchday-vs>b{font-family:var(--fn);font-size:36px;line-height:1;color:#d6f18a;letter-spacing:.08em;text-shadow:0 4px 18px rgba(178,234,92,.2)}
+.matchday-bottom{padding-top:13px;border-top:1px solid rgba(221,239,204,.14)}
+.matchday-form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.form-strip{display:flex;gap:5px}
+.form-result{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-family:var(--fm);font-size:9px;font-weight:700;background:rgba(255,255,255,.12);color:#f4f7ed}
+.form-w{background:#508342}.form-d{background:#687567}.form-l{background:#a55049}
+.matchday-rank{padding-left:10px;border-left:1px solid rgba(221,239,204,.18)}
+.hero-go{align-items:flex-end}
+.hero-go .bm{min-height:43px;padding:10px 19px;font-size:15px;letter-spacing:.035em}
+.hero-links{display:flex;gap:6px;align-items:center;color:#869983;font-size:11px}
+.hero-links a{color:#c9d6bd;text-decoration:none}.hero-links a:hover{color:#ddf3ad}
+.matchday-tip{margin-top:14px;padding-top:12px;border-top:1px solid rgba(221,239,204,.14);color:#c0cbb7;font-size:11px;line-height:1.6}
+.matchday-tip a{color:#d9f69b;margin-left:5px}
+#sc:has(.matchday-hero)>.g4{gap:10px;margin:13px 0 16px!important}
+#sc:has(.matchday-hero)>.g2{grid-template-columns:minmax(0,1.42fr) minmax(290px,.78fr);align-items:start;gap:15px}
+#sc:has(.matchday-hero)>.g2>div{min-width:0}
+#sc:has(.matchday-hero)>.card:has(.sr[style*="border:none"]){border-left:3px solid var(--ac)}
+#sc:has(.matchday-hero)>.card:has(.ac-item){border-color:color-mix(in srgb,var(--ac) 28%,var(--bd));background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 7%,var(--s1)),var(--s1) 55%)}
+.ac-item{padding:10px 2px;border-bottom:1px solid color-mix(in srgb,var(--bd) 72%,transparent)}
+.ac-ico{width:28px;height:28px;display:grid;place-items:center;background:var(--s3);border-radius:8px}
+.st thead th{padding:9px 8px;background:var(--s2);font-size:8px}
+.st tbody tr{border-bottom-color:color-mix(in srgb,var(--bd) 60%,transparent)}
+.st tbody td{padding:9px 8px}
+.hlr{background:color-mix(in srgb,var(--ac) 9%,transparent)!important}
+.mv3d{border:1px solid rgba(208,229,190,.24);border-radius:15px;box-shadow:0 16px 42px rgba(0,0,0,.27)}
+.mv-bug{height:31px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:rgba(10,16,12,.92);backdrop-filter:blur(10px)}
+.mv-bug .bt{background:transparent;font-size:14px}
+.mv-bug .bs{background:#e5e9df;color:#182018;font-size:17px}
+.mv-bug .bc{background:var(--ac);color:#18220d}
+.mv-cam button{min-height:34px;border:1px solid rgba(255,255,255,.25);border-radius:7px;background:rgba(10,16,12,.78);backdrop-filter:blur(8px)}
+.mv-cam button:hover{border-color:var(--ac)}
+#continueBtn{border-radius:12px;min-height:48px;padding-inline:20px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.welcome{background:radial-gradient(ellipse at 50% 42%,rgba(96,142,55,.18),transparent 48%),var(--bg)}
+.wtitle{background:linear-gradient(160deg,#f8fbf2,#cfecaa 52%,#8dc457);letter-spacing:.12em}
+@media(max-width:980px){#sc{padding:18px 18px 100px}#sc:has(.matchday-hero)>.g2{grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr)}.tb{padding:0 16px}.tb-stats{gap:12px}.tbi{padding-right:10px}}
+@media(max-width:768px){.sb{width:min(300px,86vw)}#sc{padding:14px 13px calc(var(--bbh) + 24px)}.matchday-hero{padding:17px 16px 14px;min-height:0}.matchday-fixture{grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr);gap:5px;margin:20px auto 17px}.matchday-team b{font-size:17px}.team-crest{width:44px;height:50px;font-size:14px}.matchday-vs>b{font-size:29px}.matchday-vs>span{max-width:72px;font-size:7px}.matchday-top{align-items:flex-start;flex-direction:column;gap:7px}.matchday-meta{font-size:8px}.matchday-bottom{align-items:flex-start;flex-direction:column}.hero-go{width:100%;align-items:stretch}.hero-go .bm{display:inline-flex}.hero-links{justify-content:center}.matchday-rank{font-size:8px}#sc:has(.matchday-hero)>.g2{grid-template-columns:minmax(0,1fr)}.card{padding:14px}.mv-bug{height:25px}}
+@media(max-width:420px){.matchday-team b{font-size:14px}.matchday-team small{font-size:7px}.matchday-fixture{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr)}.matchday-vs>b{font-size:24px}.matchday-rank{width:100%;padding:0;border:0}.matchday-form{gap:7px}.matchday-meta{letter-spacing:.04em}.hero-go .bm{width:100%}.tb-stats .tbi:nth-child(2){display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -3378,14 +3486,24 @@ function installBanner(){
 function heroCard(){
   const nf = STATE.nextFixture, recent = (STATE.recentResults || []).slice().reverse();
   const tip = STATE.completedSeasons === 0 && STATE.week <= 1 && !PREFS.tipDone;
-  return `<div class="hero"><div class="hero-row">
-      <div><div class="hero-club">${esc(STATE.club)}</div><div class="small dim">${esc(STATE.seasonLabel)} · Week ${STATE.week} of ${STATE.totalWeeks} · ${esc(STATE.leagueName)} · ${STATE.position ? ordinal(STATE.position) : '–'}</div>
-        <div class="row mt8">${recent.map(m => `<span class="fw-${m.result}" title="${esc(m.opponent)} ${m.gf}-${m.ga}">${m.result}</span>`).join('') || '<span class="small dim">No results yet</span>'}</div></div>
+  const home = nf ? nf.home : STATE.club, away = nf ? nf.away : 'Rest week';
+  const hue = name => { let h = 7; for (const c of String(name || '')) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0; return h % 360; };
+  const mark = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  const isHome = !nf || nf.home === STATE.club;
+  const form = recent.length ? recent.map(m => `<span class="form-result form-${String(m.result).toLowerCase()}" title="${esc(m.opponent)} ${m.gf}-${m.ga}">${esc(m.result)}</span>`).join('') : '<span class="small dim">Season begins this week</span>';
+  return `<section class="hero matchday-hero" aria-label="Club matchday">
+    <div class="hero-pitch-lines" aria-hidden="true"></div>
+    <div class="matchday-top"><span class="matchday-eyebrow"><i></i>${nf ? 'NEXT FIXTURE' : 'CLUB MATCHDAY'}</span><span class="matchday-meta">${esc(STATE.seasonLabel)} <b>Â·</b> WEEK ${STATE.week}/${STATE.totalWeeks} <b>Â·</b> ${esc(STATE.leagueName)}</span></div>
+    <div class="matchday-fixture">
+      <div class="matchday-team ${isHome ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(home)}">${esc(mark(home))}</span><b>${esc(home)}</b><small>${nf ? (nf.venue === 'N' ? 'NEUTRAL VENUE' : 'HOME') : 'YOUR CLUB'}</small></div>
+      <div class="matchday-vs"><span>${nf ? esc(nf.comp) : esc(STATE.continueLabel || 'NEXT WEEK')}</span><b>${nf ? 'VS' : '—'}</b><small>${nf ? `${nf.count > 1 ? `${nf.count} FIXTURES` : 'UP NEXT'}` : 'NO FIXTURE SCHEDULED'}</small></div>
+      <div class="matchday-team ${!isHome && nf ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(away)}">${esc(mark(away))}</span><b>${esc(away)}</b><small>${nf ? (nf.venue === 'A' ? 'AWAY' : nf.venue === 'N' ? 'NEUTRAL VENUE' : 'AWAY') : 'REST WEEK'}</small></div>
     </div>
-    <div class="hero-match">${nf ? `<div><div class="small dim">NEXT MATCH · ${esc(nf.comp)} · ${nf.venue === 'H' ? 'Home' : nf.venue === 'N' ? 'Neutral' : 'Away'}</div><div class="hero-vs">${esc(nf.home)} <span class="dim">vs</span> ${esc(nf.away)}</div></div>` : '<div class="small dim">No match this week — a rest week.</div>'}
-      <div class="hero-go"><button class="btn bp bm" onclick="advance()">▶ ${esc(STATE.continueLabel || 'Continue')}</button>
-        <div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a> · <a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? ' · <a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last match</a>' : ''}</div></div></div>
-    ${tip ? `<div class="small mt8" style="padding-top:10px;border-top:1px solid rgba(127,127,127,.2)">👋 <b>How it works:</b> deal with the Decisions below (one tap each), then press Play. Watch the match, make changes at half-time, and climb the divisions. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false" style="color:var(--bl)">Got it</a></div>` : ''}</div>`;
+    <div class="matchday-bottom"><div class="matchday-form"><span class="form-label">RECENT FORM</span><div class="form-strip">${form}</div><span class="matchday-rank">${STATE.position ? `${ordinal(STATE.position)} IN THE TABLE` : 'TABLE NOT STARTED'}</span></div>
+      <div class="hero-go"><button class="btn bp bm" onclick="advance()">â–¶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>Â·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>Â·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div></div>
+    </div>
+    ${tip ? `<div class="matchday-tip">ðŸ‘‹ <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
+  </section>`;
 }
 function radar(a){
   const keys = Object.keys(a), n = keys.length, R = 62, C = 80;

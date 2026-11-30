@@ -5,7 +5,7 @@
 // Until v29 the shell list named five Studio files twice. Cache.addAll() rejects a list with
 // duplicates, so this worker never installed and the app had no offline mode. Now every file is
 // cached on its own: a missing optional file is skipped instead of failing the whole install.
-const CACHE = 'gaffer-shell-v29';
+const CACHE = 'gaffer-shell-v30';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'engine.worker.js'];
 const SHELL = [...new Set([...CORE, 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'sound.js', 'commentary.js', 'ball.js', 'appearance.js', 'match3d.js', 'portraits.js',

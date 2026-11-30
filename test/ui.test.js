@@ -60,7 +60,11 @@ describe('single-file UI', () => {
     expect(els.get('genMoContent').innerHTML).toMatch(/Half-time/);
     expect(els.get('genMoContent').innerHTML).toMatch(/Team talk/);
     // Action centre and budget render from the same snapshot.
-    expect(vm.runInContext('rDash()', ctx)).toMatch(/Decisions|Nothing needs you/);
+    const dashboard = vm.runInContext('rDash()', ctx);
+    expect(dashboard).toMatch(/class="hero matchday-hero"/);
+    expect(dashboard).toMatch(/RECENT FORM/);
+    expect(dashboard).toMatch(/matchday-team/);
+    expect(dashboard).toMatch(/Decisions|Nothing needs you/);
     expect(vm.runInContext('rFinances()', ctx)).toMatch(/Season budget/);
 
     const out = w.advanceWeek({}, false).out;

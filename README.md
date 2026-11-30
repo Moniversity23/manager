@@ -25,8 +25,8 @@ MongoDB saves with a gzip-file fallback.
   Players are **motion-captured** (CC0 Mesh2Motion mannequin and clips, processed by `npm run build:anim`):
   speed-matched running, timed kicks, slide tackles, keeper dives, celebrations — see docs/ANIMATION.md.
   Or full 2D, key moments, commentary or instant;
-  1×–8×. **Sound** (crowd, whistles, goal roars, near-miss "ooh"s),
-  synthesised in the browser. A half-time dressing room with **team talks**,
+  1×–8×. **Sound:** recorded British commentary, recorded stadium ambience and crowd reactions,
+  referee whistles, ball and boot effects, with synthesised sounds as a loading fallback. A half-time dressing room with **team talks**,
   subs, tactic and formation; assistant subs; cards and bans.
 - **Dressing room:** morale from playing time against expected or promised roles, wage fairness and leaders;
   captain; one-to-one talks (praise, demand, promise games, persuade to stay); team talks; transfer requests.
@@ -44,6 +44,8 @@ MongoDB saves with a gzip-file fallback.
 - **One-click decisions:** the dashboard's action centre lists every pending decision with its buttons (bids,
   renewals on the agent's terms, unhappy players, sponsor, jobs, scout reports, lineup problems);
   keyboard shortcuts (Space plays on); delegation of key contracts and bids to the assistant.
+- **Matchday dashboard:** the next fixture is presented with home and away club marks, competition, recent
+  form and direct line-up and tactics links; the league table, decisions, inbox and starting XI remain one tap away.
 - **News and challenges:** the Gaffer Gazette (transfers, title races, giant-killings, sackings, champions,
   re-election, international results); weekly and season challenges that pay prize money automatically.
 - **Match realism:** the match view runs a possession-and-passing simulation (dribbles, passes, interceptions,
