@@ -212,11 +212,29 @@ async function buildClips(model, report) {
         if (!(check.worst <= MAX_RETARGET_DEG)) throw new Error(`retarget error ${check.worst}° (limit ${MAX_RETARGET_DEG}°)`);
         clip.src = 'ara';
         if (c.contact != null) { clip.contact = c.contact; clip.part = c.part; if (c.part === 'footR') clip.foot = 'r'; }
+        // A turn on the spot: the turn leaves the hips and becomes a curve the game adds to the
+        // player's facing (RT.stripTurn); it must come out at the angle the clip is named for.
+        let turned = null;
+        if (c.turn != null) {
+          const t = RT.stripTurn(clip, tgt);
+          turned = Math.round(t.total * 1800 / Math.PI) / 10;
+          if (Math.abs(turned - c.turn) > 3) throw new Error(`turns ${turned}° (expected ${c.turn}°)`);
+          clip.turn = { deg: c.turn, times: t.times, yaw: t.yaw };
+        }
+        // Feet on the grass: Ara's foot sits higher on its ankle than the Mesh2Motion foot, which
+        // leaves these clips' toes a few centimetres up; they are lowered until the lowest toe is as
+        // low as it is standing in the idle clip.
+        let lifted = null;
+        if (c.ground && out.clips.idle) {
+          lifted = RT.toeFloor(out.clips.idle, tgt) - RT.toeFloor(clip, tgt);
+          RT.liftClip(clip, tgt, lifted);
+          lifted = Math.round(lifted * 1000) / 10;
+        }
         out.clips[key] = clip;
-        report.retarget.push({ key, source: c.name, duration: clip.duration, worstDeg: check.worst, contact: c.contact ?? null });
+        report.retarget.push({ key, source: c.name, duration: clip.duration, worstDeg: check.worst, contact: c.contact ?? null, ...(turned != null ? { turnedDeg: turned } : {}), ...(lifted != null ? { groundedCm: lifted } : {}) });
       } catch (e) { report.failed.push({ key, file: 'ara3dgen/football-clips.json', error: e.message }); }
     }
-    out.source += '; football clips from Ara 3D Gen (MIT code, CC0 MakeHuman data), retargeted by scripts/anim/retarget.js';
+    out.source += '; football clips and a stumble from Ara 3D Gen (MIT code, CC0 MakeHuman data) and turns on the spot from the CMU Graphics Lab Motion Capture Database (via Ara; "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."), retargeted by scripts/anim/retarget.js';
   }
   const file = path.join(OUT, 'footballer-anims.json');
   fs.writeFileSync(file, JSON.stringify(out));
@@ -233,5 +251,7 @@ async function buildClips(model, report) {
   console.log(`footballer-anims.json ${Math.round(report.animsBytes / 1024)} KB · ${report.clips.length} clips${report.failed.length ? ` · FAILED ${report.failed.map(f => f.key + ': ' + f.error).join('; ')}` : ''}`);
   for (const c of report.clips.filter(x => x.contact != null)) console.log(`  ${c.key}: ball contact at ${c.contact}s with the ${c.foot === 'r' ? 'right' : 'left'} foot`);
   if (report.retarget) console.log(`  Ara 3D Gen: ${report.retarget.length} clips retargeted, worst limb error ${Math.max(0, ...report.retarget.map(r => r.worstDeg))}°`);
+  for (const r of (report.retarget || []).filter(x => x.turnedDeg != null)) console.log(`  ${r.key}: turns ${r.turnedDeg}° on the spot (moved from the hips to the facing curve)`);
+  for (const r of (report.retarget || []).filter(x => x.groundedCm != null)) console.log(`  ${r.key}: feet put on the grass (${r.groundedCm > 0 ? '+' : ''}${r.groundedCm} cm)`);
   if (report.failed.length) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });

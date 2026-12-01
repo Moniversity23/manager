@@ -763,7 +763,7 @@ async function fetchFootballer(base = new URL('./models/', import.meta.url).href
   const [{ GLTFLoader }, SU] = await Promise.all([import('./vendor/jsm/loaders/GLTFLoader.js'), import('./vendor/jsm/utils/SkeletonUtils.js')]);
   const [gltf, anims] = await Promise.all([new GLTFLoader().loadAsync(base + 'footballer.glb'), fetch(base + 'footballer-anims.json').then(r => { if (!r.ok) throw new Error('animations ' + r.status); return r.json(); })]);
   const clips = {};
-  for (const [k, c] of Object.entries(anims.clips)) clips[k] = { clip: THREE.AnimationClip.parse({ name: k, duration: c.duration, tracks: c.tracks, uuid: THREE.MathUtils.generateUUID() }), loop: c.loop, contact: c.contact, foot: c.foot };
+  for (const [k, c] of Object.entries(anims.clips)) clips[k] = { clip: THREE.AnimationClip.parse({ name: k, duration: c.duration, tracks: c.tracks, uuid: THREE.MathUtils.generateUUID() }), loop: c.loop, contact: c.contact, foot: c.foot, turn: c.turn };
   for (const [k, [src, amt]] of Object.entries(STRIDE_WARP)) if (clips[src]) clips[k] = { clip: warpClip(clips[src].clip, k, amt), loop: true };
   // Model height (bind pose) for scaling players to their real heights.
   const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -1465,6 +1465,16 @@ function kitShirtMaterial(color, pattern, second, height) {
 }
 
 // Starts a one-shot clip (fades out locomotion) unless the same one is already running.
+// A turn on the spot's facing curve at clip time t (radians, + = to his left): the build moved the
+// turn out of the clip's hips into this curve (scripts/anim/retarget.js stripTurn), so it is added to
+// the player's facing while the clip plays and his feet step round instead of spinning.
+function turnAt(turn, t) {
+  const T = turn.times, Y = turn.yaw;
+  let i = 0; while (i < T.length - 1 && T[i + 1] <= t) i++;
+  const j = Math.min(i + 1, T.length - 1), k = j === i || T[j] === T[i] ? 0 : Math.max(0, Math.min(1, (t - T[i]) / (T[j] - T[i])));
+  return Y[i] + (Y[j] - Y[i]) * k;
+}
+const TURN_KEYS = ['turnL45', 'turnL90', 'turnR45', 'turnR90'];
 function oneShot(u, key, { at = 0, speed = 1, hold = 0, fade = 0.12 } = {}) {
   const a = u.act[key]; if (!a) return;
   if (u.one && u.one.key === key && !u.one.done) return;
@@ -1549,17 +1559,29 @@ function animateFootballer(u, a, dt, t, simRate) {
   else if (a.header) { const jump = a.headerHigh && has('headerJump'); want = has('headerA') ? (jump ? 'headerJump' : 'headerA') : 'header'; opts = has('headerA') ? { at: jump ? 0.3 : 0.18, speed: 1.3 * k } : { at: 0.25, speed: 1.3 * k }; }
   else if (a.receive != null && a.receive < 0.7 && has('receive')) { want = a.receiveChest && has('chestCtl') ? 'chestCtl' : 'receive'; opts = { at: Math.max(0, Math.min(0.35, a.receive * k)), speed: k }; }
   else if (a.block != null) { want = 'block'; opts = { speed: 1.2 * k }; }
+  // Robbed of the ball at speed: he trips over the challenge and runs on (Ara's stumble, in place).
+  else if (a.stumble != null && a.stumble < 0.25 && has('stumble')) { want = 'stumble'; opts = { at: Math.min(0.15, a.stumble * k), speed: k, fade: 0.1 }; }
   else if (a.cel === 'scorer' && u.spd < 1.6) want = CEL[u.cel % CEL.length];
   else if (a.cel === 'mate' && u.spd < 1.6) want = u.cel % 2 ? 'clap' : 'celPower';
   else if (a.card) want = 'call';
   else if (a.boardUp) want = 'block';
   else if (a.appeal) want = u.cel % 2 ? 'angry' : 'reject';
+  // Standing, and asked to face 35° or more another way (the view sets turnStep): he turns with real
+  // steps, 45° or 90° to his left or right, the lowest-priority action of all.
+  else if (a.turnStep != null && !u.one && has('turnL45')) { const e = a.turnStep, big = Math.abs(e) > 1.05; want = e > 0 ? (big ? 'turnL90' : 'turnL45') : (big ? 'turnR90' : 'turnR45'); opts = { speed: k, fade: 0.15 }; }
   if (want && F.clips[want]) oneShot(u, want, opts);
-  // A finished one-shot hands back to locomotion (held poses stay while their trigger lasts).
+  // A turn on the spot has begun: from now his facing follows its curve (the view reads u.turnCl).
+  if (want && F.clips[want] && F.clips[want].turn && u.one && u.one.key === want && u.one.age === 0) u.turnCl = { key: want, a: u.one.a, face0: u.face, turn: F.clips[want].turn };
+  // A finished one-shot hands back to locomotion (held poses stay while their trigger lasts). A turn on
+  // the spot also gives way the moment he moves off, so his feet never step in place while he travels.
   if (u.one) {
     u.one.age += dt;
     const holding = (want === u.one.key) && (a.injured != null || a.boardUp || a.card || a.cel);
-    if (!holding && u.one.age >= u.one.until) { u.one.a.fadeOut(0.2); u.one.done = true; u.one = null; }
+    const off = TURN_KEYS.includes(u.one.key) && sp > 1.1 * Math.max(1, k);
+    if ((!holding && u.one.age >= u.one.until) || off) {
+      { const TL = globalThis.__turnLog; if (TL && TURN_KEYS.includes(u.one.key)) TL.push({ end: u.one.key, why: off ? 'moved' : 'ended', age: +u.one.age.toFixed(3), time: +u.one.a.time.toFixed(3), ts: +u.one.a.timeScale.toFixed(3), until: +u.one.until.toFixed(3), sp: +sp.toFixed(2) }); }   // test hook
+      u.one.a.fadeOut(off ? 0.15 : 0.2); u.one.done = true; u.one = null;
+    }
   }
   // ── locomotion blend by speed and direction ──
   const active = u.one ? 0 : 1;
@@ -1956,6 +1978,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           else if (sim.tackle && sim.tackle.side === side && sim.tackle.idx === i && tackleAge < 0.6) { if (sim.tackle.kind === 'standing') a.poke = tackleAge; else a.slide = tackleAge; }
           else if (sim.strike && sim.strike.side === side && sim.strike.idx === i && strikeAge < 0.55) { a.strike = strikeAge; a.power = sim.strike.power || 0.7; a.headerShot = !!sim.strike.header; a.headerHigh = (sim.strike.z0 || 0) > 0.38; }
           else if (sim.phase === 'held' && !sim.goalKick && isHolder && u.gk) a.hold = true;
+          if (sim.tackle && sim.tackle.lost === i && sim.tackle.side !== side && tackleAge < 0.25 && a.injured == null && speed > 2.2 * Math.max(1, simRate)) a.stumble = tackleAge;   // robbed at speed
           else if (u.gk && threat && sim.attack.side !== side) a.ready = true;
           // Where he looks: the man on the ball and anyone sprinting face the way they run; everyone
           // else keeps his body towards the ball and back-pedals or side-steps (as real players do).
@@ -1971,7 +1994,20 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           let want = speed < 0.9 || jockey || a.dive || a.ready || a.hold ? ballAng : moveAng;
           if (a.strike != null && sim.strike.dir) want = Math.atan2(-sim.strike.dir[1] * W, sim.strike.dir[0] * L);
           if (a.cel === 'sad' && speed < 0.9) want = u.face;
-          const turned = turn(u, want, dt * (a.strike != null ? 22 : 9));
+          // Standing still, he turns with steps instead of spinning on the spot: a turn of 35° or more
+          // starts a recorded turn (animateFootballer, from a.turnStep) and, while it plays, his facing
+          // follows its curve; smaller corrections turn him slowly. Anything else turns him as before.
+          let turned;
+          const tc = u.turnCl;
+          if (tc && u.one && u.one.a === tc.a && !u.one.done) { const f = tc.face0 + turnAt(tc.turn, tc.a.time); turned = wrap(f - u.face); u.face = f; }
+          else {
+            if (tc) { const TL = globalThis.__turnLog; if (TL) TL.push({ key: tc.key, turned: +(THREE.MathUtils.radToDeg(wrap(u.face - tc.face0))).toFixed(1), at: +tc.a.time.toFixed(2), cut: tc.a.time < tc.a.getClip().duration - 0.05 }); u.turnCl = null; }   // done, or cut short: he faces where the turn left him (a test hook logs it)
+            const still = u.mocap && u.F && u.F.clips.turnL45 && !u.one && !dribble && speed < 0.45 * Math.max(1, simRate) && (u.spd || 0) < 0.6 * Math.max(1, simRate) && a.strike == null && a.dive == null && a.catchBall == null && a.punch == null
+              && a.injured == null && !a.cel && !a.ready && !a.hold && a.receive == null && a.chest == null && a.throwIn == null && a.gkDist == null && a.block == null && !a.header && !a.card && !a.appeal && !a.boardUp && a.stumble == null;
+            const err = wrap(want - u.face);
+            if (still && Math.abs(err) > 0.6) { a.turnStep = err; turned = 0; }
+            else turned = turn(u, want, dt * (still ? 1.5 : a.strike != null ? 22 : 9));
+          }
           p.rotation.y = u.face;
           if (u.shadows) u.shadows.rotation.y = -u.face;
           a.turn = turned / dt; a.rel = speed > 0.5 ? wrap(moveAng - u.face) : 0; a.look = wrap(ballAng - u.face); a.near = ballDist < 7 && by < 1.2; a.dribble = dribble;
@@ -2292,9 +2328,9 @@ export const LAB_SQUAD = [
   { name: 'Keller', gk: true, look: { skin: 1, hairStyle: 'crop', hairCol: 3, beardStyle: 'stubble', head: 2, eyes: 2, brows: 1, heightCm: 194, build: 10, age: 28, faceSeed: 1212 } },
   { name: 'Adeyemi', gk: true, look: { skin: 6, hairStyle: 'fade', hairCol: 0, beardStyle: 'none', head: 1, eyes: 0, brows: 2, heightCm: 191, build: 9, age: 25, faceSeed: 1313 } },
 ];
-export async function athleteLab(container, { view = 'front', classic = false, clip = 'idle', squad = LAB_SQUAD, lod = 'full' } = {}) {
+export async function athleteLab(container, { view = 'front', classic = false, clip = 'idle', squad = LAB_SQUAD, lod = 'full', timeoutMs = 60000 } = {}) {
   const F = await loadFootballer();
-  const set = classic ? null : await loadAthleteSet(squad.map(x => x.look), 60000, lod);
+  const set = classic ? null : await loadAthleteSet(squad.map(x => x.look), timeoutMs, lod);   // (22 athletes on a slow machine can need longer: the human-pipeline lab passes 3 minutes)
   if (!classic && !set) throw new Error('the athletes did not load');
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -2340,6 +2376,7 @@ export async function athleteLab(container, { view = 'front', classic = false, c
     figs.forEach(({ f }, i) => {
       if (v === 'match') { const r = Math.floor(i / 5), c = i % 5; f.position.set((c - 2) * 5 + (r % 2) * 2.5, 0, (r - 1) * 5); f.rotation.y = -Math.PI / 2 + (i % 3 - 1) * 0.5; }
       else { f.position.set(i * gap - cx, 0, 0); f.rotation.y = v === 'side' ? 0 : v === 'three' ? -Math.PI / 2 + 0.62 : -Math.PI / 2; }
+      f.userData.labFace = f.rotation.y;
     });
     if (v === 'match') { camera.fov = 24; camera.position.set(0, 13, 30); camera.lookAt(0, 0.5, 0); }
     else { camera.fov = 22; camera.position.set(0, 1.35, cx * 2.6 + 6); camera.lookAt(0, 1.15, 0); }
@@ -2368,13 +2405,15 @@ export async function athleteLab(container, { view = 'front', classic = false, c
   }
   const draw = () => { if (view === 'faces' || view === 'faces-side' || view === 'faces-three') { figs.forEach(({ f }, i) => { f.position.set(i * gap * 3 - cx * 3, 0, 0); f.rotation.y = -Math.PI / 2; }); drawFaces(view === 'faces-side', view === 'faces-three'); } else renderer.render(scene, camera); };
   let last = performance.now(), running = true, frozen = null;
-  const loop = now => { if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (frozen == null) for (const { f } of figs) f.userData.mixer.update(dt); draw(); requestAnimationFrame(loop); };
+  // A turn on the spot turns the whole player by its curve (as in the match), from the view's facing.
+  const labTurn = f => { const u = f.userData, c = u.labClip && u.F.clips[u.labClip], a2 = c && c.turn && u.act[u.labClip]; if (a2) f.rotation.y = (u.labFace ?? f.rotation.y) + turnAt(c.turn, a2.time); };
+  const loop = now => { if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (frozen == null) for (const { f } of figs) { f.userData.mixer.update(dt); labTurn(f); } draw(); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   let tris = 0, calls = 0;
   return {
     figs: figs.map(x => ({ name: x.name, gk: x.gk, recipe: x.f.userData.athlete || null, hair: x.f.userData.hairStyle || null })),
     setView(v) { if (!/^faces/.test(v)) place(v); else view = v; draw(); },
-    setClip(k) { for (const { f } of figs) { const u = f.userData, a2 = u.act[k] || u.act.idle; for (const x of Object.values(u.act)) { x.stop(); x.enabled = false; } a2.enabled = true; a2.reset(); a2.setLoop(THREE.LoopRepeat, Infinity); a2.setEffectiveWeight(1); a2.play(); } draw(); },
+    setClip(k) { for (const { f } of figs) { const u = f.userData, a2 = u.act[k] || u.act.idle; for (const x of Object.values(u.act)) { x.stop(); x.enabled = false; } a2.enabled = true; a2.reset(); a2.setLoop(THREE.LoopRepeat, Infinity); a2.setEffectiveWeight(1); a2.play(); u.labClip = u.act[k] ? k : 'idle'; if (u.labFace != null) f.rotation.y = u.labFace; labTurn(f); } draw(); },
     // Every player in his bind pose (no animation), to tell the model from the clips.
     restPose() { for (const { f } of figs) { const u = f.userData; for (const x of Object.values(u.act)) { x.stop(); x.enabled = false; } f.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }); } draw(); },
     // A clip's gait, measured on the figures in place: how fast the planted foot moves back under the
@@ -2427,6 +2466,7 @@ export async function athleteLab(container, { view = 'front', classic = false, c
       // grass); its speed over the ground then is the slide. Steps: changes of the lower foot.
       const rows = [];
       for (const { f, name } of figs) {
+        const position0 = f.position.clone(), rotation0 = f.rotation.clone();
         const u = f.userData; u.one = null; f.position.set(0, 0, 0); f.rotation.y = 0; u.face = 0; u.spd = speed; u.prevSpd = speed;
         for (const a2 of Object.values(u.act)) a2.stop();
         for (const k of LOCO) if (u.act[k]) { u.act[k].enabled = true; u.act[k].play(); u.w[k] = 0; }
@@ -2446,6 +2486,7 @@ export async function athleteLab(container, { view = 'front', classic = false, c
           for (const side of ['l', 'r']) { const q = fr[i][side], o = fr[i - 1][side]; if (q[1] < floor + 0.025 && o[1] < floor + 0.025) { slide += Math.hypot(q[0] - o[0], q[2] - o[2]) / dt; back += (q[0] - o[0]) / dt; n++; planted++; } }
         }
         rows.push({ name, slide: slide / Math.max(1, n), drift: back / Math.max(1, n), planted: planted / fr.length, cadence: steps / (secs - 1) * 60, lean: lean / Math.max(1, ln) });
+        f.position.copy(position0); f.rotation.copy(rotation0); f.updateMatrixWorld(true);
       }
       const m = k => +(rows.reduce((a2, r) => a2 + r[k], 0) / rows.length).toFixed(2);
       return { speed, slideMs: m('slide'), driftMs: m('drift'), plantedShare: m('planted'), stepsPerMin: m('cadence'), leanDeg: m('lean') };
@@ -2485,7 +2526,7 @@ export async function athleteLab(container, { view = 'front', classic = false, c
       });
     },
     // Holds every player at one moment of his clip (for screenshots that match from run to run).
-    setTime(sec) { frozen = sec; for (const { f } of figs) { const u = f.userData; for (const a of Object.values(u.act)) if (a.enabled) a.time = sec % a.getClip().duration; u.mixer.update(0); } draw(); },
+    setTime(sec) { frozen = sec; for (const { f } of figs) { const u = f.userData; for (const a of Object.values(u.act)) if (a.enabled) a.time = sec % a.getClip().duration; u.mixer.update(0); labTurn(f); } draw(); },
     project(i) { camera.updateMatrixWorld(); const v = new THREE.Vector3(); figs[i].f.getWorldPosition(v); v.y = 2.45; v.project(camera); return [(v.x + 1) / 2, (1 - v.y) / 2]; },
     info() { renderer.info.reset(); renderer.info.autoReset = false; draw(); tris = renderer.info.render.triangles; calls = renderer.info.render.calls; renderer.info.autoReset = true; return { triangles: tris, calls, programs: renderer.info.programs.length, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, athlete: set ? { bytes: set.A.bytes, loadMs: set.A.loadMs, hair: Object.keys(set.hair) } : null }; },
     dispose() { running = false; removeEventListener('resize', resize); renderer.dispose(); renderer.domElement.remove(); },
@@ -2538,12 +2579,38 @@ export async function createStudioView(container, { quality = 'high', bodies = t
     scene.add(fig);
     playClip(clip);
   }
+  let clipTransition = 0;
   function playClip(k2) {
     if (!fig) return;
+    clipTransition++;
     const u = fig.userData, a = u.act[k2] || u.act.idle;
     clip = u.act[k2] ? k2 : 'idle';
     for (const x of Object.values(u.act)) { x.stop(); x.enabled = false; }
     a.enabled = true; a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.clampWhenFinished = false; a.setEffectiveWeight(1); a.timeScale = clipSpeed; a.play();
+  }
+  function transitionClip(k2, seconds = 0.24, { loop = true } = {}) {
+    if (!fig) return false;
+    const u = fig.userData, key2 = u.act[k2] ? k2 : 'idle', next = u.act[key2];
+    if (key2 === clip) return true;
+    const duration = Math.max(0, Math.min(1, Number(seconds) || 0));
+    const token = ++clipTransition;
+    for (const [name, action] of Object.entries(u.act)) {
+      action.stopFading();
+      if (action === next) continue;
+      if (action.enabled && action.getEffectiveWeight() > 0) action.fadeOut(duration);
+    }
+    next.enabled = true; next.reset(); next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1); next.clampWhenFinished = !loop;
+    next.timeScale = clipSpeed; next.setEffectiveWeight(0); next.play(); next.fadeIn(duration);
+    clip = key2;
+    if (duration === 0) {
+      for (const action of Object.values(u.act)) if (action !== next) { action.stop(); action.enabled = false; }
+      next.setEffectiveWeight(1);
+    } else setTimeout(() => {
+      if (token !== clipTransition || fig.userData !== u) return;
+      for (const action of Object.values(u.act)) if (action !== next) { action.stop(); action.enabled = false; }
+      next.setEffectiveWeight(1);
+    }, duration * 1000 + 40);
+    return true;
   }
   function placeCamera() {
     const h = (look ? look.heightCm : 182) / 182;
@@ -2560,7 +2627,9 @@ export async function createStudioView(container, { quality = 'high', bodies = t
   renderer.domElement.addEventListener('pointerup', () => { drag = null; });
   renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(1.1, Math.min(9, cam.dist * (e.deltaY > 0 ? 1.08 : 0.92))); }, { passive: false });
   let last = performance.now(), running = true;
-  const loop = now => { if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (fig) fig.userData.mixer.update(dt); placeCamera(); renderer.render(scene, camera); requestAnimationFrame(loop); };
+  // A turn on the spot turns the whole player by its curve, as in the match (he faces the camera before it).
+  const studioTurn = () => { const u = fig.userData, c = u.F.clips[clip], a2 = c && c.turn && u.act[clip]; fig.rotation.y = -Math.PI / 2 + (a2 ? turnAt(c.turn, a2.time) : 0); };
+  const loop = now => { if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (fig) { fig.userData.mixer.update(dt); studioTurn(); } placeCamera(); renderer.render(scene, camera); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   // The athlete (loaded once, then cached; his hairstyle as he needs it); the classic figure meanwhile,
   // on failure and when his profile asks for it. Nothing is fetched until the Studio sets a look.
@@ -2579,12 +2648,13 @@ export async function createStudioView(container, { quality = 'high', bodies = t
     setBodies(on) { bodies = !!on; build(); if (bodies) useBody(); },
     setKit(k2) { kit = { ...kit, ...k2 }; build(); },
     playClip(k2) { playClip(k2); },
+    transitionClip(k2, seconds) { return transitionClip(k2, seconds); },
     setSpeed(v) { clipSpeed = Math.max(0.1, Math.min(2, Number(v) || 1)); if (fig) for (const a of Object.values(fig.userData.act)) a.timeScale = clipSpeed; },
     rotate(d) { cam.yaw += d; },
     zoom(f) { cam.dist = Math.max(1.1, Math.min(9, cam.dist * f)); },
     focus(part) { if (part === 'face') { cam.dist = 1.35; cam.height = 2.05; cam.yaw = 0; } else { cam.dist = 5.2; cam.height = 1.25; } },
     setBackground(c) { scene.background = new THREE.Color(c); },
-    info() { let meshes = 0, tris = 0; fig.traverse(o => { if (o.isMesh) { meshes++; const gm = o.geometry; tris += gm.index ? gm.index.count / 3 : gm.attributes.position.count / 3; } }); return { meshes, triangles: Math.round(tris), clip, heightCm: look ? look.heightCm : 182, bones: fig.userData.model ? fig.userData.model.getObjectByName('pelvis') ? 'ok' : 'missing' : 'none' }; },
+    info() { let meshes = 0, tris = 0; fig.traverse(o => { if (o.isMesh) { meshes++; const gm = o.geometry; tris += gm.index ? gm.index.count / 3 : gm.attributes.position.count / 3; } }); return { meshes, triangles: Math.round(tris), drawCalls: renderer.info.render.calls, renderedTriangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, clip, heightCm: look ? look.heightCm : 182, bones: fig.userData.model ? fig.userData.model.getObjectByName('pelvis') ? 'ok' : 'missing' : 'none' }; },
     snapshot() { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
     async exportGLB(profile) {
       const { GLTFExporter } = await import('./vendor/jsm/exporters/GLTFExporter.js');
@@ -2596,7 +2666,7 @@ export async function createStudioView(container, { quality = 'high', bodies = t
         return await new Promise((ok, no) => new GLTFExporter().parse(group, ok, no, { binary: true, animations: clips, onlyVisible: true }));
       } finally { group.userData = prev; if (unbake) unbake(); }
     },
-    dispose() { running = false; removeEventListener('resize', resize); renderer.dispose(); renderer.domElement.remove(); },
+    dispose() { running = false; clipTransition++; removeEventListener('resize', resize); renderer.dispose(); renderer.domElement.remove(); },
   };
 }
 

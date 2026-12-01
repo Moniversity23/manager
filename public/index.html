@@ -1437,7 +1437,7 @@ function tlTurnovers(v){
   let idx = e ? dotOf(v, side, e.pid) : -1;
   if (idx < 0) idx = simNearest(v.dots[side], v.ball.x, v.ball.y, s.gk[side])[0];
   if (idx < 0) return;
-  if (!e || e.type === 'TACKLE') s.tackle = { side, idx, t0: s.t, kind: e ? e.kind : 'sliding' };
+  if (!e || e.type === 'TACKLE') s.tackle = { side, idx, t0: s.t, kind: e ? e.kind : 'sliding', lost: s.poss !== side ? s.holder : null };   // lost: who had it (the 3D view's stumble)
   s.carry = null;
   simGive(v, side, idx, e && e.type === 'THROW_IN' ? rnd(1.2, 1.8) : rnd(0.5, 1.1));   // a throw-in takes a moment to set up
   s.throwIn = e && e.type === 'THROW_IN' ? { side, idx, t0: s.t, at: s.nextAt } : null;
@@ -1703,7 +1703,7 @@ function stepPositions(now, dt){
       if (s.gkBall && !s.gkBall.done && s.poss === s.gkBall.side && s.holder === s.gkBall.idx) { ball.x = h.x + dir * 0.004; ball.y = h.y; ball.z = 0.2; }
       if (s.t >= s.nextAt) simPass(v, secsTo);
       else if (v.m.tl) tlTurnovers(v);
-      else if (!s.attack) { const [oi, od] = simNearest(opp, h.x, h.y, s.gk[otherSide(s.poss)]); if (oi >= 0 && od < 0.022 && Math.random() < 0.4 * dt) { s.tackle = { side: otherSide(s.poss), idx: oi, t0: s.t }; audioEv('TACKLE', { side: otherSide(s.poss), x: ball.x, slide: true }); simGive(v, otherSide(s.poss), oi, rnd(0.7, 1.5)); }
+      else if (!s.attack) { const [oi, od] = simNearest(opp, h.x, h.y, s.gk[otherSide(s.poss)]); if (oi >= 0 && od < 0.022 && Math.random() < 0.4 * dt) { s.tackle = { side: otherSide(s.poss), idx: oi, t0: s.t, lost: s.holder }; audioEv('TACKLE', { side: otherSide(s.poss), x: ball.x, slide: true }); simGive(v, otherSide(s.poss), oi, rnd(0.7, 1.5)); }
         else if (oi >= 0 && od < 0.035) audioEv('PRESS', { side: s.poss, x: h.x }); }
     }
   } else if (s.phase === 'shot' && s.shot) {
@@ -3493,16 +3493,16 @@ function heroCard(){
   const form = recent.length ? recent.map(m => `<span class="form-result form-${String(m.result).toLowerCase()}" title="${esc(m.opponent)} ${m.gf}-${m.ga}">${esc(m.result)}</span>`).join('') : '<span class="small dim">Season begins this week</span>';
   return `<section class="hero matchday-hero" aria-label="Club matchday">
     <div class="hero-pitch-lines" aria-hidden="true"></div>
-    <div class="matchday-top"><span class="matchday-eyebrow"><i></i>${nf ? 'NEXT FIXTURE' : 'CLUB MATCHDAY'}</span><span class="matchday-meta">${esc(STATE.seasonLabel)} <b>Â·</b> WEEK ${STATE.week}/${STATE.totalWeeks} <b>Â·</b> ${esc(STATE.leagueName)}</span></div>
+    <div class="matchday-top"><span class="matchday-eyebrow"><i></i>${nf ? 'NEXT FIXTURE' : 'CLUB MATCHDAY'}</span><span class="matchday-meta">${esc(STATE.seasonLabel)} <b>·</b> WEEK ${STATE.week}/${STATE.totalWeeks} <b>·</b> ${esc(STATE.leagueName)}</span></div>
     <div class="matchday-fixture">
       <div class="matchday-team ${isHome ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(home)}">${esc(mark(home))}</span><b>${esc(home)}</b><small>${nf ? (nf.venue === 'N' ? 'NEUTRAL VENUE' : 'HOME') : 'YOUR CLUB'}</small></div>
       <div class="matchday-vs"><span>${nf ? esc(nf.comp) : esc(STATE.continueLabel || 'NEXT WEEK')}</span><b>${nf ? 'VS' : '—'}</b><small>${nf ? `${nf.count > 1 ? `${nf.count} FIXTURES` : 'UP NEXT'}` : 'NO FIXTURE SCHEDULED'}</small></div>
       <div class="matchday-team ${!isHome && nf ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(away)}">${esc(mark(away))}</span><b>${esc(away)}</b><small>${nf ? (nf.venue === 'A' ? 'AWAY' : nf.venue === 'N' ? 'NEUTRAL VENUE' : 'AWAY') : 'REST WEEK'}</small></div>
     </div>
     <div class="matchday-bottom"><div class="matchday-form"><span class="form-label">RECENT FORM</span><div class="form-strip">${form}</div><span class="matchday-rank">${STATE.position ? `${ordinal(STATE.position)} IN THE TABLE` : 'TABLE NOT STARTED'}</span></div>
-      <div class="hero-go"><button class="btn bp bm" onclick="advance()">â–¶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>Â·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>Â·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div></div>
+      <div class="hero-go"><button class="btn bp bm" onclick="advance()">▶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div></div>
     </div>
-    ${tip ? `<div class="matchday-tip">ðŸ‘‹ <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
+    ${tip ? `<div class="matchday-tip">👋 <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
   </section>`;
 }
 function radar(a){

@@ -1,5 +1,5 @@
 {
- "when": "2026-11-24T13:02:57.845Z",
+ "when": "2026-12-01T19:48:35.130Z",
  "model": {
   "vertices": 7399,
   "triangles": 13757,
@@ -543,7 +543,51 @@
    "duration": 2.4,
    "worstDeg": 0.22,
    "contact": null
+  },
+  {
+   "key": "turnL45",
+   "source": "Turn left 45°",
+   "duration": 0.95,
+   "worstDeg": 0.25,
+   "contact": null,
+   "turnedDeg": 44.9,
+   "groundedCm": -3.3
+  },
+  {
+   "key": "turnL90",
+   "source": "Turn left 90°",
+   "duration": 0.95,
+   "worstDeg": 0.26,
+   "contact": null,
+   "turnedDeg": 90,
+   "groundedCm": -3.3
+  },
+  {
+   "key": "turnR45",
+   "source": "Turn right 45°",
+   "duration": 0.95,
+   "worstDeg": 0.25,
+   "contact": null,
+   "turnedDeg": -44.9,
+   "groundedCm": -3.3
+  },
+  {
+   "key": "turnR90",
+   "source": "Turn right 90°",
+   "duration": 0.95,
+   "worstDeg": 0.26,
+   "contact": null,
+   "turnedDeg": -90,
+   "groundedCm": -3.3
+  },
+  {
+   "key": "stumble",
+   "source": "Stumble and recover",
+   "duration": 1,
+   "worstDeg": 0.31,
+   "contact": null,
+   "groundedCm": -0.8
   }
  ],
- "animsBytes": 1397122
+ "animsBytes": 1525398
 }

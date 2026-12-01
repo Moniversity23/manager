@@ -1,6 +1,7 @@
 // scripts/anim/extract-ara.js — takes the football clips out of a character exported by Ara 3D Gen
-// (MIT code; MakeHuman CC0 body; its football clips are Ara's own keyframed animation) and keeps
-// them, on Ara's own skeleton, in assets/animations/source/ara3dgen/football-clips.json:
+// (MIT code; MakeHuman CC0 body; its football clips and the stumble are Ara's own keyframed
+// animation, its turns on the spot are CMU motion capture: see the licence note in the output) and
+// keeps them, on Ara's own skeleton, in assets/animations/source/ara3dgen/football-clips.json:
 //   rest   every kept joint's parent and rest translation/rotation (the A-pose the clips start from)
 //   clips  each clip resampled at 30 fps: a rotation per joint per frame, the hips' translation,
 //          and the moment the foot, head or hands meet the ball (Ara's documented contact times)
@@ -43,6 +44,17 @@ const CLIPS = {
   gkRoll: { name: 'Low throw (right hand)', contact: 0.72, part: 'hands' },
   throwIn: { name: 'Throw-in (overhead)', contact: 0.8, part: 'hands' },
   celJump: { name: 'Siu celebration' },
+  // Turning on the spot: real steps, recorded (CMU motion capture take 69_17, retargeted by Ara; the
+  // right turns are the left ones mirrored). `turn` is the angle the body turns through (+ = to his
+  // left); build-footballer.js moves that turn from the hips to a curve the game applies to the whole
+  // player, so his facing follows his feet.
+  // `ground`: the build lowers the clip until its feet are on the grass (see build-footballer.js).
+  turnL45: { name: 'Turn left 45°', turn: 45, ground: true },
+  turnL90: { name: 'Turn left 90°', turn: 90, ground: true },
+  turnR45: { name: 'Turn right 45°', turn: -45, ground: true },
+  turnR90: { name: 'Turn right 90°', turn: -90, ground: true },
+  // Tripped while running and recovering without going down (Ara's own keyframes).
+  stumble: { name: 'Stumble and recover', ground: true },
 };
 const FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)\d$/;
 const KEEP = /^(Hips|Spine\d?|Neck|Head|HeadTop_End|(Left|Right)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase|Toe_End|Hand(Thumb|Index|Middle|Ring|Pinky)[1-4]))$/;
@@ -99,13 +111,13 @@ async function main(file) {
       if (paths.translation) { const v = []; for (let f = 0; f < frames; f++) v.push(...paths.translation(Math.min(dur, f / FPS)).map(r4)); tr.t = v; }
       tracks[bone] = tr;
     }
-    clips[key] = { name: def.name, duration: r4(dur), frames, loop: !!def.loop, ...(def.contact != null ? { contact: def.contact, part: def.part } : {}), tracks };
+    clips[key] = { name: def.name, duration: r4(dur), frames, loop: !!def.loop, ...(def.contact != null ? { contact: def.contact, part: def.part } : {}), ...(def.turn != null ? { turn: def.turn } : {}), ...(def.ground ? { ground: true } : {}), tracks };
   }
   const out = {
     source: {
       tool: 'Ara 3D Gen 0.14.0 (https://github.com/olatunde85/3d-gen, commit 76d4e13; MIT)',
       file: path.basename(file),
-      licence: 'Code MIT (c) 2026 Joshua Olatunde and Ara 3D Gen contributors. Character data: MakeHuman, CC0 1.0. The football clips are Ara\'s own keyframed animation; exported characters may be used commercially without attribution.',
+      licence: 'Code MIT (c) 2026 Joshua Olatunde and Ara 3D Gen contributors. Character data: MakeHuman, CC0 1.0. The football clips and the stumble are Ara\'s own keyframed animation; exported characters may be used commercially without attribution. The four turns (turnL45, turnL90, turnR45, turnR90) are motion capture from the CMU Graphics Lab Motion Capture Database (take 69_17), retargeted by Ara: free to use, including in commercially sold products, but not to be resold directly, even in converted form. Acknowledgement: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."',
       skeleton: 'Ara game rig (Mixamo-style names), A-pose rest',
       fps: FPS,
     },

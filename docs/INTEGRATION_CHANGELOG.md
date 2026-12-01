@@ -711,7 +711,60 @@ screenshots, each labelled, with an index). The other documents were updated too
   contained the matchday panel and shell cache `v30`. No physical-phone or screenshot verification was
   available in this run.
 
+## Turns on the spot, a stumble, and the human-pipeline lab reviewed (2026-12-01)
+
+* **Codex's human-pipeline lab** (`public/dev/human-pipeline-lab.html`, uncommitted) was reviewed.
+  * **What works:** its tests pass. In Chrome the full athlete loads (2.1 MB, 22,377 triangles,
+    10 draw calls), gaits and actions switch, and there are no errors.
+  * **22-player scene:** it failed here because loading 22 athletes took longer than the lab's fixed
+    60 s. `athleteLab` now takes a `timeoutMs`, and the lab passes 3 minutes.
+  * **The "stronger local candidate" is not a new model.** `Kofi_Mensah.glb` (32 MB, 69 joints,
+    259 clips) is the raw Ara 3D Gen export that the game's athletes and its 23 football clips were
+    built from in sections 12–14. Most of its clips are not football (vehicles, weapons, swimming),
+    and its locomotion and turns are CMU motion capture. It is not a replacement for the athletes.
+* **Turns on the spot (new):**
+  * Four recorded turns (45° and 90°, left and right; CMU take 69_17 via Ara) and Ara's stumble were
+    extracted (`scripts/anim/extract-ara.js`) and retargeted (limb error ≤ 0.31°).
+  * The build moves each turn from the hips into a facing curve (`stripTurn` in
+    `scripts/anim/retarget.js`). The checker replays the turns with the curve on the whole player:
+    every limb follows the recording within 1° at every frame. Feet match the unstripped clip to
+    0.9 mm.
+  * The new clips are lowered onto the grass: 3.3 cm for the turns, 0.8 cm for the stumble (Ara's
+    foot sits higher on its ankle).
+  * **Turn slip:** in the stepping phase a planted toe slips at a median of 0.12–0.18 m/s (90th
+    percentile 0.25–0.38). The blended first and last 0.12 s slip more, as they do in the source.
+  * **In the match:** a standing player who needs to face 35° or more another way steps round
+    instead of spinning, and a turn gives way cleanly when he moves off. A player robbed at speed
+    stumbles. The Player Studio preview and both labs turn the player by the curve too.
+  * **Measured** in headless matches (drawing off, full athletes): 15 turns in about 50 s of match
+    time and one stumble. All 15 gave way when the player moved off, after a median 0.63–0.71 s.
+    The player on the ball is left out: standing, he faces a ball at his own feet that moves with
+    every touch. Among frames
+    where a player needed to turn 35° or more, only 56 of 1,994 (about 3%) were at walking pace or
+    slower: most direction changes happen while running, which this does not change.
+* **Dashboard text fix:** the matchday panel from `7e0b3c3` showed garbled characters ("â–¶" on the
+  Continue button, "Â·" separators, "ðŸ‘‹"). They were UTF-8 read as Windows-1252 and saved again, and
+  are now ▶, · and 👋.
+* **Files:**
+  * Pipeline: `scripts/anim/extract-ara.js`, `retarget.js`, `build-footballer.js`;
+    `assets/animations/source/ara3dgen/football-clips.json`; `public/models/footballer-anims.json`
+    (1.40 → 1.53 MB).
+  * Game: `public/match3d.js`; `public/index.html` (records who lost the ball in a tackle; the
+    dashboard text); `public/sw.js` (cache v31).
+  * Labs: `public/dev/human-pipeline-lab/lab.js`.
+  * Tests and docs: `test/anim-retarget.test.js`; the licence registers; `docs/ANIMATION.md`.
+* **Verification:**
+  * Build and ESLint passed (the existing warning in `tactics-extra.test.js`).
+  * Full Vitest run: 190 of 191 passed. The one failure is the soak's speed limit under parallel load
+    (496 ms/week against 400), as in sections 12–15. Alone, the soak passed at a median of
+    367 ms/week.
+  * Lab frames of a 90° turn and a stumble.
+  * A drawn 3D match frame mid-play, with no errors.
+  * Not tested on a real phone.
+
 ## Remaining issues
+* **Turning while running** (most direction changes in a match) still rotates the running figure: no
+  plant-and-cut animation yet.
 * About one header chance in five or six is still struck with the foot. This happens when there is
   no way to get a cross in, such as a turnover right before the shot.
 * Athletes: MakeHuman-based rather than hand-sculpted; short-hair hairlines are cut-outs; beards are

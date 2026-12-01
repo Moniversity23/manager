@@ -140,9 +140,12 @@ function checkClip(srcRest, clip, tgtRest, json, { map = MIXAMO_TO_M2M, fps = 30
   const sNames = order(srcRest);
   let worst = 0; const per = {};
   const wp = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
+  const UP = new THREE.Vector3(0, 1, 0);
   for (let f = 0; f < clip.frames; f++) {
     const t = Math.min(clip.duration, f / fps);
-    mixer.setTime(t); root.updateMatrixWorld(true);
+    mixer.setTime(t);
+    if (json.turn) root.quaternion.setFromAxisAngle(UP, turnAt(json.turn, t));   // a turn on the spot: its turn is on the whole player (stripTurn)
+    root.updateMatrixWorld(true);
     const sp = pose(srcRest, sNames,
       n => { const tr = clip.tracks[n]; if (!tr || !tr.r) return Q(srcRest[n].r); return tr.r.length === 4 ? Q(tr.r) : Q(tr.r, f * 4); },
       n => { const tr = clip.tracks[n]; return tr && tr.t ? V(tr.t.slice(f * 3, f * 3 + 3)) : V(srcRest[n].t); });
@@ -170,4 +173,85 @@ function restFromGLB(json) {
   return rest;
 }
 
-module.exports = { retargetClip, checkClip, restFromGLB, MIXAMO_TO_M2M, NEXT, CHECK };
+// A turn on the spot carries its turn in the hips: played as it is, the player would end the clip
+// facing the new way inside a figure that still faces the old way. This moves the turn out of the
+// clip: at every frame the hips' turn about the vertical (measured in world space, through the
+// skeleton's own Z-up-to-Y-up parent rotation) is taken off the hips' rotation and position, and
+// returned as a curve (radians, + = to his left) that the game adds to the player's facing.
+// Together they give the same world pose every frame, so a planted foot stays planted, and the clip
+// can be cut short or blended at any moment without the body snapping round.
+function stripTurn(json, tgtRest, { bone = 'pelvis' } = {}) {
+  const names = order(tgtRest), par = tgtRest[bone] && tgtRest[bone].parent;
+  const t0 = pose(tgtRest, names, n => Q(tgtRest[n].r), n => V(tgtRest[n].t));
+  const Qp = par ? t0.W[par].clone() : new THREE.Quaternion(), Pp = par ? t0.P[par].clone() : new THREE.Vector3();
+  const Qpi = Qp.clone().invert(), UP = new THREE.Vector3(0, 1, 0);
+  const rot = json.tracks.find(t => t.name === `${bone}.quaternion`), pos = json.tracks.find(t => t.name === `${bone}.position`);
+  if (!rot || rot.times.length < 2) throw new Error(`no animated ${bone} rotation to take the turn from`);
+  const n = rot.times.length, yaw = new Array(n);
+  const W0 = Qp.clone().multiply(Q(rot.values, 0)), W0i = W0.clone().invert();
+  for (let i = 0; i < n; i++) {
+    const W = Qp.clone().multiply(Q(rot.values, i * 4)), d = W.multiply(W0i);         // world turn since the first frame
+    let a = 2 * Math.atan2(d.y, d.w);                                                 // its twist about the vertical
+    if (i) { while (a - yaw[i - 1] > Math.PI) a -= 2 * Math.PI; while (a - yaw[i - 1] < -Math.PI) a += 2 * Math.PI; }
+    yaw[i] = a;
+  }
+  const r = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+  const back = a => new THREE.Quaternion().setFromAxisAngle(UP, -a);
+  const values = [];
+  for (let i = 0; i < n; i++) {
+    const q = Qpi.clone().multiply(back(yaw[i])).multiply(Qp).multiply(Q(rot.values, i * 4));
+    const prev = values.length ? values.slice(-4) : null;
+    if (prev && prev[0] * q.x + prev[1] * q.y + prev[2] * q.z + prev[3] * q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    values.push(q.x, q.y, q.z, q.w);
+  }
+  rot.values = values.map(x => r(x, 4));
+  if (pos && pos.times.length === n) {
+    const pv = [];
+    for (let i = 0; i < n; i++) {
+      const w = V(pos.values.slice(i * 3, i * 3 + 3)).applyQuaternion(Qp).add(Pp);       // the hips in world space
+      w.applyQuaternion(back(yaw[i])).sub(Pp).applyQuaternion(Qpi);                       // turned back, into the parent's space
+      pv.push(w.x, w.y, w.z);
+    }
+    pos.values = pv.map(x => r(x, 4));
+  }
+  return { times: rot.times.slice(), yaw: yaw.map(a => r(a, 4)), total: r(yaw[n - 1], 4) };
+}
+
+// The lowest a toe joint gets in a clip (world height, metres; a turn's curve applied if it has one).
+function toeFloor(json, tgtRest, { toes = ['ball_l', 'ball_r'], fps = 30 } = {}) {
+  const bones = {};
+  for (const n of order(tgtRest)) {
+    const b = new THREE.Bone(); b.name = n; b.position.copy(V(tgtRest[n].t)); b.quaternion.copy(Q(tgtRest[n].r));
+    bones[n] = b; if (tgtRest[n].parent && bones[tgtRest[n].parent]) bones[tgtRest[n].parent].add(b);
+  }
+  const root = new THREE.Group(); root.add(bones[order(tgtRest).find(n => !tgtRest[n].parent)]);
+  const mixer = new THREE.AnimationMixer(root), action = mixer.clipAction(THREE.AnimationClip.parse(json));
+  action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; action.play();
+  let lo = Infinity; const UP = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3();
+  for (let f = 0, n = Math.max(1, Math.round(json.duration * fps)); f <= n; f++) {
+    const t = Math.min(json.duration, f / fps); mixer.setTime(t);
+    if (json.turn) root.quaternion.setFromAxisAngle(UP, turnAt(json.turn, t));
+    root.updateMatrixWorld(true);
+    for (const n2 of toes) if (bones[n2]) lo = Math.min(lo, p.setFromMatrixPosition(bones[n2].matrixWorld).y);
+  }
+  return lo;
+}
+// Raises (or lowers, dy < 0) a whole clip by dy metres: the pelvis's position track, in its parent's space.
+function liftClip(json, tgtRest, dy, { bone = 'pelvis' } = {}) {
+  const names = order(tgtRest), par = tgtRest[bone] && tgtRest[bone].parent;
+  const t0 = pose(tgtRest, names, n => Q(tgtRest[n].r), n => V(tgtRest[n].t));
+  const d = new THREE.Vector3(0, dy, 0).applyQuaternion(par ? t0.W[par].clone().invert() : new THREE.Quaternion());
+  const pos = json.tracks.find(t => t.name === `${bone}.position`); if (!pos) throw new Error(`no ${bone} position track to lift`);
+  pos.values = pos.values.map((v, i) => Math.round((v + (i % 3 === 0 ? d.x : i % 3 === 1 ? d.y : d.z)) * 1e4) / 1e4);
+  return json;
+}
+
+// The facing a turn's curve gives at time t (radians; linear between its frames).
+function turnAt(turn, t) {
+  const T = turn.times, Y = turn.yaw;
+  let i = 0; while (i < T.length - 1 && T[i + 1] <= t) i++;
+  const j = Math.min(i + 1, T.length - 1), k = j === i || T[j] === T[i] ? 0 : Math.max(0, Math.min(1, (t - T[i]) / (T[j] - T[i])));
+  return Y[i] + (Y[j] - Y[i]) * k;
+}
+
+module.exports = { retargetClip, checkClip, stripTurn, turnAt, toeFloor, liftClip, restFromGLB, MIXAMO_TO_M2M, NEXT, CHECK };

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-28",
+  "updated": "2026-12-01",
   "policy": "Only licences allowing commercial use without payment. Add an entry before the asset is used.",
   "assets": [
     {
@@ -56,7 +56,7 @@
       "downloaded": "2026-11-24",
       "sha256": "47ed033c0250bfca88b40ab77c4e1d02e7908133366283cdead38bd55836f871",
       "original": "FOOTBALL-RALISM-LAB/outputs/footballer-models/Kofi_Mensah.glb (not in git)",
-      "processed": "assets/animations/source/ara3dgen/football-clips.json (sha256 f0f00341779e3346467542da54f882e18e4f2baef5888fc5c09c2125f81f4a7f) -> public/models/footballer-anims.json",
+      "processed": "assets/animations/source/ara3dgen/football-clips.json (sha256 8a3d08445dbc4f308b9b66e322b842a007f47711689868456de90f33d802dbc6; 28 clips: these 23, the stumble and the four CMU turns registered below) -> public/models/footballer-anims.json",
       "usage": "Football actions of every 3D player: shots, passes, first touch, chest control, headers, tackles, goalkeeping, throw-ins, a celebration",
       "modifications": "Retargeted onto the Mesh2Motion skeleton by scripts/anim/retarget.js (limb error <= 0.3 degrees); resampled at 30 fps; fingers held; contact times added"
     },
@@ -717,6 +717,35 @@
       "processed": "public/vendor/jsm/environments/RoomEnvironment.js",
       "usage": "Soft studio light for close-ups, the Player Studio and portraits",
       "modifications": "Import path pointed at the vendored three (scripts/build-web.js)"
+    },
+    {
+      "name": "Turns on the spot (4 clips, CMU motion capture via Ara 3D Gen)",
+      "url": "http://mocap.cs.cmu.edu (take 69_17); https://github.com/olatunde85/3d-gen (commit 76d4e13)",
+      "creator": "Carnegie Mellon University Graphics Lab (capture); Ara 3D Gen contributors (retarget onto its rig)",
+      "licence": "CMU Graphics Lab Motion Capture Database terms (as recorded in Ara's asset notice): free to use, including in commercially sold products; may not be resold directly, even in converted form",
+      "commercialUse": true,
+      "attributionRequired": true,
+      "attribution": "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
+      "downloaded": "2026-12-01",
+      "sha256": "47ed033c0250bfca88b40ab77c4e1d02e7908133366283cdead38bd55836f871",
+      "original": "FOOTBALL-RALISM-LAB/outputs/footballer-models/Kofi_Mensah.glb (not in git)",
+      "processed": "assets/animations/source/ara3dgen/football-clips.json -> public/models/footballer-anims.json (sha256 e072f9a499c950c5f244f5b55d94791ea064f5ac76bedd35256a14e19d1eab9e; turnL45, turnL90, turnR45, turnR90)",
+      "usage": "A standing player turning to face the play steps round instead of spinning (match, Player Studio, labs)",
+      "modifications": "Retargeted onto the Mesh2Motion skeleton by scripts/anim/retarget.js (limb error <= 0.31 degrees); the turn moved from the hips to a facing curve the game applies to the whole player (stripTurn); lowered 3.3 cm so the feet are on the grass"
+    },
+    {
+      "name": "Ara 3D Gen stumble clip",
+      "url": "https://github.com/olatunde85/3d-gen (commit 76d4e13, src/core/anim/clips/runner.ts)",
+      "creator": "Joshua Olatunde and Ara 3D Gen contributors",
+      "licence": "MIT",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "downloaded": "2026-12-01",
+      "sha256": "47ed033c0250bfca88b40ab77c4e1d02e7908133366283cdead38bd55836f871",
+      "original": "FOOTBALL-RALISM-LAB/outputs/footballer-models/Kofi_Mensah.glb (not in git)",
+      "processed": "public/models/footballer-anims.json (stumble)",
+      "usage": "A player robbed of the ball at speed",
+      "modifications": "Retargeted; lowered 0.8 cm onto the grass"
     }
   ]
 }

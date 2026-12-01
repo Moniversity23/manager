@@ -81,6 +81,19 @@ The source files are never modified.
     punch the air, opponents slump;
   * card → the referee raises his arm and team-mates appeal;
   * injury → falls, then gets up.
+* **Turning on the spot (2026-12-01):**
+  * When a standing player needs to face 35° or more another way (towards the ball, a team-mate or
+    the play), he turns with real steps: recorded turns of 45° and 90° to either side (CMU motion
+    capture via Ara 3D Gen; see the asset register for terms and acknowledgement).
+  * The build moves each turn out of the clip's hips into a facing curve (`turn` in
+    `footballer-anims.json`). The game adds the curve to his facing while the clip plays, so his
+    feet step round instead of spinning, and the clip can be cut at any moment without the body
+    snapping round.
+  * A turn gives way as soon as he moves off. Smaller corrections still turn him slowly.
+  * It only applies when he is standing: both his speed this frame and the smoothed speed must be
+    low.
+* **Stumble:** a player robbed of the ball at speed (above 2.2 m/s) trips and runs on (Ara's own
+  keyframed clip).
 * Clips fade in and out (0.12–0.2 s). A finished action hands back to locomotion.
 * The referee, both assistants and the fourth official use the same system.
 * **Fallback:** the files are fetched once, when you press Play, cached for offline use, and shared
