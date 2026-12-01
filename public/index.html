@@ -63,7 +63,7 @@ html[data-size="large"]{font-size:16px}
 .mv-cap{position:absolute;left:50%;transform:translateX(-50%);max-width:86%;padding:4px 10px;border-radius:6px;background:rgba(6,10,18,.72);color:#fff;font-size:12px;line-height:1.35;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:3}
 .mv-cap.on{opacity:1}.mv-cap.pa{color:#ffe28a;font-style:italic}.mv3d .mv-cap.top{top:42px;bottom:auto;z-index:5}.mv3d:has(.mv-intro.on) .mv-cap{top:42px;bottom:auto;z-index:5}
 .mv3d .mv-cap{bottom:96px}.mv-wrap .mv-cap{bottom:8px}
-@media(max-width:640px){.mv3d .mv-cap{bottom:70px;font-size:11px}}
+@media(max-width:640px){.mv3d .mv-cap{bottom:64px;max-width:94%;padding:3px 8px;font-size:10px;line-height:1.3}}
 @keyframes blink{50%{opacity:0}}
 .mv-intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,rgba(4,8,18,.15),rgba(4,8,18,.55));opacity:0;pointer-events:none;transition:opacity .4s;z-index:4}
 .mv-intro.on{opacity:1}
@@ -300,6 +300,8 @@ a.hl{color:var(--bl);text-decoration:none}a.hl:hover{text-decoration:underline}
 }
 /* Match board (pause and half-time): substitutions on a pitch, tactics, player instructions */
 .mbox.mbox-wide{width:min(980px,100%)}
+/* The match: as large as the screen allows with its controls in view (16:9 picture), at most 1120 px */
+.mbox.mbox-match{width:min(1120px,100%,max(560px,calc((92vh - 190px) * 16 / 9)))}
 .bd-info{font-size:12px;color:var(--dim);margin:-2px 0 10px}.bd-info b{color:var(--tx)}
 .bd-tabs{display:flex;gap:4px;background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:4px;margin-bottom:12px}
 .bd-tabs button{flex:1;padding:9px 4px;border-radius:9px;font-weight:700;font-size:13px;color:var(--dim);background:none;border:none;cursor:pointer}
@@ -472,7 +474,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hub-tab.on{background:var(--ac);border-color:var(--ac);color:#19250f}
 .hero{border-radius:20px}
 .matchday-hero{position:relative;isolation:isolate;overflow:hidden;padding:20px 24px 17px;min-height:252px;color:#f1f3ea;border:1px solid rgba(202,243,107,.28);background:radial-gradient(900px 320px at 50% 115%,rgba(70,124,56,.36),transparent 64%),linear-gradient(112deg,#14251a 0%,#101a13 48%,#17251a 100%);box-shadow:0 18px 42px rgba(0,0,0,.24)}
-.hero-pitch-lines{position:absolute;z-index:-1;right:-2%;top:7%;width:41%;height:84%;opacity:.19;border:1px solid #c9f36b;border-radius:4px;background:linear-gradient(90deg,transparent 49.7%,#c9f36b 49.7% 50.3%,transparent 50.3%),radial-gradient(ellipse at center,transparent 0 18%,#c9f36b 18.2% 18.6%,transparent 18.8%);pointer-events:none}
+.hero-pitch-lines{--cc:clamp(30px,6vw,50px);position:absolute;z-index:-1;inset:-12px 0 -8px;opacity:.12;border:1px solid #c9f36b;border-radius:5px;background:linear-gradient(90deg,transparent calc(50% - .5px),#c9f36b calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),radial-gradient(circle at 50% 50%,transparent 0 var(--cc),#c9f36b var(--cc) calc(var(--cc) + 1px),transparent calc(var(--cc) + 1.5px));pointer-events:none}
+.hero-pitch-lines::before,.hero-pitch-lines::after{content:'';position:absolute;top:24%;bottom:24%;width:11%;border:1px solid #c9f36b}
+.hero-pitch-lines::before{left:-1px;border-left:0}.hero-pitch-lines::after{right:-1px;border-right:0}
 .matchday-top,.matchday-bottom{display:flex;justify-content:space-between;align-items:center;gap:16px;position:relative}
 .matchday-eyebrow,.matchday-meta,.form-label,.matchday-rank{font-family:var(--fm);font-size:9px;letter-spacing:.1em;color:#b6c5ad}
 .matchday-eyebrow{display:flex;align-items:center;gap:8px;color:#d7f2a1;font-weight:700}
@@ -773,7 +777,7 @@ function updateTopbar(){
   document.getElementById('sbWeek').textContent = `${STATE.seasonLabel} · Week ${STATE.week}/${STATE.totalWeeks}`;
   document.getElementById('tbStats').innerHTML = `
     <div class="tbi"><span class="tbl">Balance</span><span class="tbv ${STATE.finances>=0?'up':'dn'}">${money(STATE.finances)}</span></div>
-    <div class="tbi"><span class="tbl">Position</span><span class="tbv">${STATE.position ? ordinal(STATE.position) : '–'} · ${STATE.points}pt</span></div>
+    <div class="tbi"><span class="tbl">Position</span><span class="tbv">${STATE.position && STATE.week > 0 ? ordinal(STATE.position) : '–'} · ${STATE.points}pt</span></div>
     <div class="tbi"><span class="tbl">Week</span><span class="tbv">${STATE.week}/${STATE.totalWeeks}</span></div>
     <div class="tbi"><span class="tbl">League</span><span class="tbv">${esc(STATE.leagueName)}</span></div>`;
   const w = STATE.transferWindow || {};
@@ -1048,14 +1052,15 @@ function playHalf(match, fromMin, toMin, done){
   if (mode === 'instant' || !m.lineups.home.length) return done();
   openMo('genMo');
   const use3d = mode === '3d' && typeof Worker !== 'undefined';
+  if (use3d) document.getElementById('genMoContent').classList.add('mbox-match');   // a bigger picture for the 3D match
   document.getElementById('genMoContent').innerHTML = `
     <div class="small dim" style="text-align:center">${esc(m.compName || '')}</div>
     <div class="mv-bar"><div class="mv-score" id="mvScore"></div><div class="mv-clock" id="mvClock"></div></div>
     ${mode === 'commentary' ? '<div class="mv-log" id="mvLog"><div class="small dim" style="padding:6px 2px">Live commentary</div></div>' : use3d ? `<div class="mv3d" id="mv3d" onclick="skipCinema()"><div class="mv-flash" id="mvFlash">GOAL!</div><div class="mv-label" id="mvLabel"></div><div class="mv-cam"><button id="mvCamBtn" onclick="event.stopPropagation();cycleCam()">🎥 TV</button><button onclick="event.stopPropagation();toggleFull()" title="Full screen" aria-label="Full screen">⛶</button></div><div class="mv-bug" id="mvBug"></div><canvas class="mv-radar" id="mvRadar" width="168" height="108"></canvas><div class="mv-replay" id="mvReplay">REPLAY</div><div class="mv-cap" id="mvCap"></div><div class="mv-intro" id="mvIntro"></div><div class="mv-prep" id="mvPrep">Preparing the stadium…</div></div>` : '<div class="mv-wrap"><canvas class="mv-canvas" id="mvCanvas" width="680" height="420"></canvas><div class="mv-cap" id="mvCap"></div></div>'}
     <div class="row mt8">${[1, 2, 4, 8].map(s => `<button class="btn bsm ${((PREFS.speed || 2) === s) ? 'bact' : 'bg'}" onclick="setSpeed(${s})">${s}×</button>`).join('')}
-      <button class="btn bsm bg" id="mvPause" onclick="togglePause()" title="Pause to change tactics, shape and players">⏸ Pause</button>
+      <button class="btn bsm bg" id="mvPause" onclick="togglePause()" title="Pause to change tactics, shape and players (Space)">⏸ Pause</button>
       <select onchange="PREFS.viewMode=this.value;savePrefs()" style="width:auto;padding:4px 6px;font-size:11px">${VIEW_MODES.map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button class="btn bsm bg" onclick="toggleSound()" title="Sound">${PREFS.sound === false ? '🔇' : '🔊'}</button><button class="btn bsm bg" id="mvComm" onclick="toggleCommentary()" title="Spoken commentary">${PREFS.speech === false ? '🎙 Off' : '🎙 On'}</button></div>
+      <button class="btn bsm bg" id="mvSnd" onclick="toggleSound()" title="Sound (X)">${PREFS.sound === false ? '🔇' : '🔊'}</button><button class="btn bsm bg" id="mvComm" onclick="toggleCommentary()" title="Spoken commentary">${PREFS.speech === false ? '🎙 Off' : '🎙 On'}</button></div>
     <div class="mv-stats" id="mvStats"></div><div class="mv-feed" id="mvFeed"></div>`;
   const ev = m.events;
   VIEW = { m, mode, minute: fromMin, to: toMin, paused: false, done, idx: ev.filter(e => e.min <= fromMin).length,
@@ -1093,7 +1098,7 @@ function playHighlights(back){
   const m = HL.m, clips = HL.clips.flatMap(c => c.kind === 'goal' ? [c, { ...c, angle: 'behind' }] : [c]);
   openMo('genMo');
   const box = document.getElementById('genMoContent');
-  box.classList.add('mvx');
+  box.classList.add('mvx', 'mbox-match');
   box.innerHTML = `<div class="small dim" style="text-align:center">Highlights · ${esc(m.home)} v ${esc(m.away)}</div>
     <div class="mv3d" id="mv3d" onclick="HV && (HV.skip = true)"><div class="mv-replay on" id="mvReplay">REPLAY</div>
       <div id="hlCap" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(8,12,20,.78);color:#fff;padding:5px 12px;border-radius:6px;font-weight:700;font-size:14px;z-index:3;white-space:nowrap"></div></div>
@@ -1789,6 +1794,9 @@ function stepPositions(now, dt){
           if (atk && i === s.attack.shooter) { tx = s.attack.spot[0]; ty = s.attack.spot[1]; sp = 0.09; }
           else if (carry && carry.idx === i) { tx = d.x + d0 * 0.12; ty = d.y + (carry.takeOn ? Math.sin(s.t * 3 + i) * 0.03 : (d.by - d.y) * 0.05); sp = carry.takeOn ? 0.095 : 0.085; }
           else { tx = d0 * (d.x - 0.5) > 0.34 && !atk ? d.x : d.x + d0 * 0.06; ty = d.y + (d.by - d.y) * 0.03; }
+          // A ball that has run on well ahead of him (he slowed, or stopped deep in their half): he goes
+          // to it, so the next touch is made at his feet (simDribble) instead of pulling it back to him.
+          if (!(atk && i === s.attack.shooter) && Math.hypot((ball.x - d.x) * 105, (ball.y - d.y) * 68) > 1.6) { tx = ball.x; ty = ball.y; sp = Math.max(sp, 0.07); }
         } else if (atk && i === s.attack.shooter) { tx = s.attack.spot[0]; ty = s.attack.spot[1]; sp = 0.09; }
         if (s.pass && ((inPoss && i === s.pass.toIdx) || (!inPoss && i === s.pass.steal))) { tx = s.pass.to[0]; ty = s.pass.to[1]; sp = 0.09; }
         if (!inPoss && i === pressIdx) { tx = ball.x - d0 * 0.012; ty = ball.y; sp = carry && carry.beat === i ? 0.06 : 0.08; }
@@ -1859,8 +1867,9 @@ function simDribble(v, s, dt){
   const due = s.t >= dr.next - 0.1 && atFoot;                                   // he has got to it, about when planned
   const overrun = age > 0.15 && along > -0.1 && along < DRIB_REACH - 0.18 && Math.abs(across) < 0.6; // at his feet, and he would run past it
   const late = s.t >= dr.next + 0.4;                                            // never far from his feet for long
+  const turnNow = age > 0.15 && dist > 0.05 && dist < DRIB_REACH + 0.25 && along > 0 && along / dist < 0.65;   // the play turns away from the ball (50° and more) while it is still ahead of him: he takes it round with him, from his feet
   const recover = age > Math.max(0.2, 0.75 * (dr.next - dr.t0)) && (along < -0.05 || dist > DRIB_REACH + 2.8);   // behind him or out of reach (once the last touch has had time to work)
-  if (first || due || overrun || late || recover) {
+  if (first || due || overrun || turnNow || late || recover) {
     // The touch: the foot due now plays it towards where his next touch will be.
     const thisFoot = dr.nextFoot || 1;
     // A big change of direction (a turn or a drag-back): a short touch round his side, not through him.
@@ -1879,7 +1888,7 @@ function simDribble(v, s, dt){
     u = Math.min(14, u);
     Object.assign(dr, { from: [bx, by], to: [tx, ty], len, u, dec, t0: s.t, next: s.t + T, foot: thisFoot, nextFoot, started: true });
     if (!first) {
-      s.touch = { side: s.poss, idx: s.holder, t0: s.t, foot: thisFoot, turn };   // the view plays the touch
+      s.touch = { side: s.poss, idx: s.holder, t0: s.t, foot: thisFoot, turn, why: due ? 'due' : overrun ? 'overrun' : turnNow ? 'turn' : late ? 'late' : 'recover' };   // the view plays the touch
       audioEv('DRIBBLE', { side: s.poss, x: bx / MX, turn });
     }
     [bx, by] = dribAt(dr, 0);
@@ -2089,7 +2098,7 @@ function rDash(){
   ${STATE.board && STATE.board.objective ? `<div class="card" style="padding:10px 14px"><div class="sr" style="border:none;padding:0"><span>🎯 ${esc(STATE.board.objective.text)}</span><span class="small">Board confidence <b style="color:${STATE.board.confidence >= 60 ? 'var(--gr)' : STATE.board.confidence >= 30 ? 'var(--or)' : 'var(--rd)'}">${STATE.board.confidence}</b></span></div></div>` : ''}
   ${actionCentre()}
   <div class="g4" style="margin-bottom:12px">
-    ${kpi(STATE.position ? ordinal(STATE.position) : '–', 'Position', `${STATE.points} pts · GD ${STATE.gd >= 0 ? '+' : ''}${STATE.gd}`, 'var(--ac)')}
+    ${kpi(STATE.position && STATE.week > 0 ? ordinal(STATE.position) : '–', 'Position', `${STATE.points} pts · GD ${STATE.gd >= 0 ? '+' : ''}${STATE.gd}`, 'var(--ac)')}
     ${kpi(money(STATE.finances), 'Balance', `Wages ${money(STATE.ledger?.weeklyWages || 0)}/wk`, STATE.finances >= 0 ? 'var(--gr)' : 'var(--rd)')}
     ${kpi(STATE.reputation, 'Reputation', `Board ${STATE.board && STATE.board.confidence != null ? STATE.board.confidence : STATE.board} · Fans ${STATE.fans}`, 'var(--bl)')}
     ${kpi(STATE.trophies, 'Trophies', esc(STATE.boardObjective), 'var(--gold)')}
@@ -3395,7 +3404,7 @@ async function acceptSponsor(i){
 }
 
 // ── shell ───────────────────────────────────────────────────────────
-function openMo(id){ const el = document.getElementById(id); el.classList.remove('hidden'); const b = el.querySelector('.mbox'); if (b) b.classList.remove('mbox-wide'); }
+function openMo(id){ const el = document.getElementById(id); el.classList.remove('hidden'); const b = el.querySelector('.mbox'); if (b) b.classList.remove('mbox-wide', 'mbox-match'); }
 function closeMo(id){ document.getElementById(id).classList.add('hidden'); if (id === 'genMo') stopAward(); }
 document.getElementById('genMo').addEventListener('click', e => { if (e.target.id === 'genMo' && !STATE?.liveMatch) closeMo('genMo'); });
 function notify(msg, type = 'i'){
@@ -3433,7 +3442,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 function sfx(name){ try { if (PREFS.sound !== false && window.GafferSound) window.GafferSound.play(name, PREFS.volume ?? 0.6); } catch {} }
 function crowd(on){ try { if (window.GafferSound) window.GafferSound.crowd(on && PREFS.sound !== false, PREFS.volume ?? 0.6); } catch {} }
 function toggleCommentary(){ PREFS.speech = PREFS.speech === false; savePrefs(); applyAudioPrefs(); if (PREFS.speech === false) { try { window.GafferCommentary.stop(); } catch {} } const b = document.getElementById('mvComm'); if (b) b.textContent = PREFS.speech === false ? '🎙 Off' : '🎙 On'; }
-function toggleSound(){ PREFS.sound = PREFS.sound === false; savePrefs(); applyAudioPrefs(); if (PREFS.sound === false) { crowd(false); try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} } else sfx('click'); notify(PREFS.sound === false ? 'Sound off' : 'Sound on', 'i'); }
+function toggleSound(){ PREFS.sound = PREFS.sound === false; savePrefs(); applyAudioPrefs(); if (PREFS.sound === false) { crowd(false); try { window.speechSynthesis && speechSynthesis.cancel(); } catch {} } else sfx('click'); const sb = document.getElementById('mvSnd'); if (sb) sb.textContent = PREFS.sound === false ? '🔇' : '🔊'; notify(PREFS.sound === false ? 'Sound off' : 'Sound on', 'i'); }
 
 // ── install as an app (PWA) ──
 // Chrome, Edge and Android fire beforeinstallprompt: we keep it and show our own Install buttons.
@@ -3492,14 +3501,14 @@ function heroCard(){
   const isHome = !nf || nf.home === STATE.club;
   const form = recent.length ? recent.map(m => `<span class="form-result form-${String(m.result).toLowerCase()}" title="${esc(m.opponent)} ${m.gf}-${m.ga}">${esc(m.result)}</span>`).join('') : '<span class="small dim">Season begins this week</span>';
   return `<section class="hero matchday-hero" aria-label="Club matchday">
-    <div class="hero-pitch-lines" aria-hidden="true"></div>
     <div class="matchday-top"><span class="matchday-eyebrow"><i></i>${nf ? 'NEXT FIXTURE' : 'CLUB MATCHDAY'}</span><span class="matchday-meta">${esc(STATE.seasonLabel)} <b>·</b> WEEK ${STATE.week}/${STATE.totalWeeks} <b>·</b> ${esc(STATE.leagueName)}</span></div>
     <div class="matchday-fixture">
+      <div class="hero-pitch-lines" aria-hidden="true"></div>
       <div class="matchday-team ${isHome ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(home)}">${esc(mark(home))}</span><b>${esc(home)}</b><small>${nf ? (nf.venue === 'N' ? 'NEUTRAL VENUE' : 'HOME') : 'YOUR CLUB'}</small></div>
       <div class="matchday-vs"><span>${nf ? esc(nf.comp) : esc(STATE.continueLabel || 'NEXT WEEK')}</span><b>${nf ? 'VS' : '—'}</b><small>${nf ? `${nf.count > 1 ? `${nf.count} FIXTURES` : 'UP NEXT'}` : 'NO FIXTURE SCHEDULED'}</small></div>
       <div class="matchday-team ${!isHome && nf ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(away)}">${esc(mark(away))}</span><b>${esc(away)}</b><small>${nf ? (nf.venue === 'A' ? 'AWAY' : nf.venue === 'N' ? 'NEUTRAL VENUE' : 'AWAY') : 'REST WEEK'}</small></div>
     </div>
-    <div class="matchday-bottom"><div class="matchday-form"><span class="form-label">RECENT FORM</span><div class="form-strip">${form}</div><span class="matchday-rank">${STATE.position ? `${ordinal(STATE.position)} IN THE TABLE` : 'TABLE NOT STARTED'}</span></div>
+    <div class="matchday-bottom"><div class="matchday-form"><span class="form-label">RECENT FORM</span><div class="form-strip">${form}</div><span class="matchday-rank">${STATE.position && STATE.week > 0 ? `${ordinal(STATE.position)} IN THE TABLE` : 'TABLE NOT STARTED'}</span></div>
       <div class="hero-go"><button class="btn bp bm" onclick="advance()">▶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div></div>
     </div>
     ${tip ? `<div class="matchday-tip">👋 <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
@@ -3796,7 +3805,7 @@ async function switchMode(target, carry){
 }
 
 // ── keyboard ──
-const SHORTCUTS = [['Space', 'Continue / play the week'], ['Esc', 'Close the window'], ['Backspace', 'Go back'], ['H', 'Home'], ['I', 'Inbox'], ['N', 'News'], ['S', 'Squad'], ['D', 'Dressing room'], ['L', 'Lineup'], ['T', 'Tactics'], ['M', 'Transfer market'], ['F', 'Finances'], ['C', 'Career'], ['X', 'Sound on/off']];
+const SHORTCUTS = [['Space', 'Continue / play the week'], ['Esc', 'Close the window'], ['Backspace', 'Go back'], ['H', 'Home'], ['I', 'Inbox'], ['N', 'News'], ['S', 'Squad'], ['D', 'Dressing room'], ['L', 'Lineup'], ['T', 'Tactics'], ['M', 'Transfer market'], ['F', 'Finances'], ['C', 'Career'], ['X', 'Sound on/off'], ['Space', 'In a match: pause and play'], ['1 2 4 8', 'In a match: speed'], ['C', 'In a match: camera'], ['F', 'In a match: full screen']];
 function onKey(e){
   const tag = (e.target && e.target.tagName) || '';
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || e.ctrlKey || e.metaKey || e.altKey || !STATE) return;
@@ -3804,6 +3813,16 @@ function onKey(e){
   if (e.key === 'Escape') { if (PICK) closePicker(); else if (moOpen && !VIEW && !STATE.liveMatch) closeMo('genMo'); return; }
   if (e.key === 'Backspace') { e.preventDefault(); goBack(); return; }
   if (PICK) return;
+  if (moOpen && VIEW && !VIEW.finished) {   // a match is playing: its own keys
+    const k = e.key.toLowerCase(), live = document.getElementById('liveMo');
+    if (live && !live.classList.contains('hidden') && live.contains(e.target) && e.key !== ' ') return;
+    if (e.key === ' ') { e.preventDefault(); if (e.target && e.target.blur) e.target.blur(); togglePause(); }
+    else if (['1', '2', '4', '8'].includes(e.key)) setSpeed(+e.key);
+    else if (k === 'c' && document.getElementById('mvCamBtn')) cycleCam();
+    else if (k === 'f' && document.getElementById('mv3d')) toggleFull();
+    else if (k === 'x') toggleSound();
+    return;
+  }
   if (moOpen) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advance(); return; }
   const map = { h: 'dash', i: 'inbox', n: 'news', s: 'squad', d: 'dressing', l: 'lineup', t: 'tactics', m: 'transfers', f: 'finances', c: 'career' };

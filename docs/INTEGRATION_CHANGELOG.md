@@ -762,15 +762,95 @@ screenshots, each labelled, with an index). The other documents were updated too
   * A drawn 3D match frame mid-play, with no errors.
   * Not tested on a real phone.
 
+## Turning while running, running with the ball, and a bigger match (2026-12-01)
+
+* **Turning while running** (most direction changes in a match):
+  * **Before:** a runner spun about his middle, so the foot he stood on was dragged sideways
+    across the grass.
+  * **Now:** below sprint speed he turns about that planted foot (`pivotStep` and `findSupport`
+    in `public/match3d.js`).
+    * The view finds the planted foot from the stride phase: the left foot from its landing, for
+      its share of the stride, and the right foot from halfway.
+    * It moves the figure so that foot stays put while his facing changes.
+    * The small offset this leaves settles back onto his place in the simulation. It is never
+      more than 35 cm.
+  * **Measured** with the match's own locomotion in the athlete lab (`curveTest`), as the median
+    speed of the planted toe across the grass:
+
+    | Running round a bend | About his middle (before) | About the planted foot (now) |
+    |---|---|---|
+    | 1.4 m/s, turning 1.2 rad/s | 0.40 m/s | 0.22 m/s |
+    | 4 m/s, turning 1.5 rad/s | 1.10 m/s | 0.73 m/s |
+    | 4 m/s, turning 2.5 rad/s | 1.36 m/s | 0.77 m/s |
+    | 6 m/s, turning 1.2 rad/s | 2.39 m/s | 2.39 m/s (unchanged) |
+
+  * **Not changed:**
+    * A sprinter (5 m/s and over) still turns about his middle. His feet are mostly in the air,
+      and turning about the brief footfalls measured worse.
+    * The player on the ball also turns about his middle, so the ball stays at his feet.
+    * There is still no plant-and-cut clip.
+* **Running with the ball:**
+  * **Posture:** he leans a little over the ball, with his arms out for balance. His head goes
+    down to the ball at each touch and comes up between touches. There is less of this when he
+    knocks the ball on at a sprint.
+  * **Turn touch:** the play may turn 50° or more away from the ball while the ball is still
+    ahead of him. He now takes it round with him in a touch from his feet (`turnNow` in
+    `simDribble`). Before, the ball ran on and was pulled back later.
+  * **A ball that has run more than 1.6 m ahead of him** (he slowed, or stopped): he goes to it,
+    so the next touch is made at his feet.
+  * **Touch reasons:** each touch now records why it was made (`due`, `overrun`, `turn`, `late`
+    or `recover`) for the test hooks.
+  * **Measured** in headless first halves, drawing off, on two seeds, comparing the turn touch on
+    and off. A touch counts as reaching the ball when the boot was within 45 cm of it at contact,
+    which is close enough for the view to draw them touching.
+    * With the turn touch: 31 of 42 touches (74%) reached the ball.
+    * Without it: 11 of 18 (61%).
+    * Most of the remaining misses are `recover` touches, which take the ball back after it ran
+      too far.
+    * The samples are small.
+* **Interface:**
+  * **A bigger match:** the 3D match window grows with the screen. It keeps a 16:9 picture with
+    its controls in view, up to 1,120 px wide. At 1366 × 768 it is now 918 px wide (canvas 859 px).
+  * **Match keys:** Space pauses and plays; 1, 2, 4 and 8 set the speed; C changes the camera;
+    F goes full screen; X turns sound on and off.
+    * The keys are listed with the other shortcuts.
+    * Before, every key except Esc and Backspace was ignored while a match played.
+    * At half-time and full time Space does not open the pause panel.
+  * **The match's sound button** now shows whether sound is on. Before, it kept the icon it opened
+    with.
+  * **Home matchday card:** its pitch drawing sat over the opponent's name and around the Play
+    button. It is now a full, faint pitch behind the fixture: your team on one half, the opponent
+    on the other, and VS in the centre circle.
+  * **League position:** "4th in the table" no longer appears before a ball is kicked. It shows
+    "Table not started" (and "–" in the top bar and the stats) until week 1.
+  * **Phones:** the commentary caption over the 3D match is smaller and wider, so it covers about
+    half as much of the pitch.
+* **Files:** `public/match3d.js`, `public/index.html` and `public/sw.js` (cache v32); this
+  changelog, `docs/ANIMATION.md` and `docs/CLAUDE_HANDOVER.md`.
+* **Compatibility:** no save, simulation-result, lineup or engine fields changed. No new assets or
+  packages.
+* **Verification:**
+  * Build and ESLint passed.
+  * Full Vitest run: 190 of 191 passed. The one failure is the soak's speed limit under parallel
+    load (515 ms/week against 400). Alone, the soak passed at a median of 366 ms/week.
+  * In a headless 3D match (1366 × 768):
+    * every match key did what it should, and other letters (such as S for Squad) still did
+      nothing;
+    * Space at half-time did nothing.
+  * Screenshots on desktop and phone (390 × 844): the home card, squad, line-up, the 3D match and
+    the half-time board.
+  * Not tested on a real phone.
+
 ## Remaining issues
-* **Turning while running** (most direction changes in a match) still rotates the running figure: no
-  plant-and-cut animation yet.
+* **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
+  player on the ball still turn about their middle, and there is no plant-and-cut clip.
 * About one header chance in five or six is still struck with the foot. This happens when there is
   no way to get a cross in, such as a turnover right before the shot.
 * Athletes: MakeHuman-based rather than hand-sculpted; short-hair hairlines are cut-outs; beards are
   shells; only male athletes (see the integration audit).
-* Dribbling: a touch forced late, after the carrier slowed with the ball rolling on, is not drawn
-  touching. The dribble's leg reach is an overlay on the run, not a dribbling clip.
+* **Dribbling:**
+  * A `recover` touch (the ball taken back after it ran too far) is often not drawn touching.
+  * The dribble's leg reach and posture are overlays on the run, not a dribbling clip.
 * Portraits show the club's default home kit, not a kit designed in the Studio.
 * Sound was not checked on a real Android or iOS device, nor as an installed app.
 * Real-phone frame rate and first-half start on a real GPU were not measured.

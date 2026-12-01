@@ -92,6 +92,17 @@ The source files are never modified.
   * A turn gives way as soon as he moves off. Smaller corrections still turn him slowly.
   * It only applies when he is standing: both his speed this frame and the smoothed speed must be
     low.
+* **Turning while running (2026-12-01):**
+  * Below sprint speed a runner turns about the foot he is standing on, so that foot stays put
+    instead of being dragged across the grass.
+  * The view knows which foot is down from the stride phase. The small offset this leaves
+    settles back onto his place in the simulation and is never more than 35 cm.
+  * A sprinter (5 m/s and over) and the player on the ball still turn about their middle.
+* **Running with the ball (2026-12-01):**
+  * He leans a little over the ball, with his arms out. His head goes down to the ball at each
+    touch and comes up between touches.
+  * When the play turns away from the ball, he takes it round with a touch from his feet.
+  * When the ball runs on more than 1.6 m ahead of him, he goes to it.
 * **Stumble:** a player robbed of the ball at speed (above 2.2 m/s) trips and runs on (Ara's own
   keyframed clip).
 * Clips fade in and out (0.12–0.2 s). A finished action hands back to locomotion.
@@ -119,6 +130,8 @@ The source files are never modified.
   in code.
 * Kicks use one foot each (front kick: left; side-foot pass: right). There is no mirroring yet.
 * Headers use a general jump.
-* No inverse kinematics: feet follow the clips, which keeps them on the ground on flat turf.
+* No inverse kinematics: feet follow the clips, which keeps them on the ground on flat turf. A
+  runner turning below sprint speed is turned about his planted foot, but a sprinter's feet still
+  slide when he turns.
 * Smoothness on real phones was not measured. Hands are high-poly in the source model; if phones
   struggle, the hands are the first thing to simplify, and the Classic setting is the fallback.

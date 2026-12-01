@@ -867,7 +867,42 @@ function dribbleContact(u, D, bx, bz) {
   const r = D && dribbleWeight(u, D), B = u.bones; if (!r || !r.foot || !B || !B.toel || !B.toer) return null;
   const f = u.face, at = b => { const p = b.getWorldPosition(new THREE.Vector3()); return [p.x + Math.cos(f) * BALL_R, p.z - Math.sin(f) * BALL_R]; };
   const L = at(B.toel), R = at(B.toer), d = q => Math.hypot(q[0] - bx, q[1] - bz), q = d(L) < d(R) ? L : R;
-  return { x: q[0], z: q[1], w: Math.min(1, r.w * 1.25), f };
+  return { x: q[0], z: q[1], w: Math.min(1, r.w * 1.25), f, why: D.since != null && D.since >= 0 && D.since < DRIB_OUT ? D.why : 'before' };
+}
+// Turning while running: a runner turns about the foot he is standing on, not about his middle, so
+// that foot stays put on the grass instead of being dragged sideways as his body swings round. The
+// figure is moved so the planted foot (u.support, found after the last frame's pose) stays where it
+// is; the small offset this gives settles back onto his place in the simulation, quickly while
+// neither foot is down and slowly while one is, and never exceeds 35 cm. Off (pivot false), the
+// offset only settles. Sets p.position from the simulation's (px, pz).
+const DUTY = { walk: 0.62, jogShort: 0.42, run: 0.38, sprintRun: 0.33, sprintFull: 0.3 };   // share of a stride each foot is down
+const _sup = new THREE.Vector3();
+function pivotStep(u, p, px, pz, turned, dt, pivot = true) {
+  let ox = u.offX || 0, oz = u.offZ || 0;
+  if (pivot && u.support && Math.abs(turned) > 1e-5) {
+    const rx = px + ox - u.support.x, rz = pz + oz - u.support.z, c = Math.cos(turned), sn = Math.sin(turned);
+    ox += rx * c + rz * sn - rx; oz += -rx * sn + rz * c - rz;
+  }
+  if (ox || oz) {
+    const keep = Math.exp(-dt * (pivot && u.support ? 1.5 : 10)); ox *= keep; oz *= keep;
+    const m = Math.hypot(ox, oz); if (m > 0.35) { ox *= 0.35 / m; oz *= 0.35 / m; } else if (m < 1e-4) { ox = 0; oz = 0; }
+  }
+  u.offX = ox; u.offZ = oz;
+  p.position.x = px + ox; p.position.z = pz + oz;
+}
+// The foot he is standing on now (forward gaits): the left from its landing (phase 0) for its share
+// of the stride, the right from 0.5; none in the air. For pivotStep on the next frame. Not at a
+// sprint (5 m/s and over): his feet are mostly in the air there, and turning about the brief
+// footfalls measured worse than turning about his middle.
+function findSupport(u, gw) {
+  u.support = null;
+  if (!(gw > 0.5) || u.one || !u.bones || !u.bones.toel || !u.bones.toer || u.spd / (u.sy / S) >= 5) return;
+  let duty = 0, dw = 0; for (const key in DUTY) { const wt = u.w[key] || 0; duty += wt * DUTY[key]; dw += wt; }
+  duty = dw > 0 ? duty / dw : 0.4;
+  const ph = (((u.phase || 0) % 1) + 1) % 1, side = ph < duty ? -1 : ph >= 0.5 && ph < 0.5 + duty ? 1 : 0;
+  if (!side) return;
+  (side < 0 ? u.bones.toel : u.bones.toer).getWorldPosition(_sup);
+  u.support = { x: _sup.x, z: _sup.z };
 }
 const CEL = ['celFist', 'celVictory', 'celJump', 'celFlip', 'celDab'];
 // Ground speed (m/s at our figure scale) at which each locomotion clip's feet don't slide.
@@ -1503,7 +1538,13 @@ function layerPose(u, a, dt) {
   if (a.shield) u.shieldSide = a.shield;
   u.wChest = (u.wChest || 0) + ((a.chest != null ? Math.sin(Math.PI * Math.min(1, a.chest / 0.5)) : 0) - (u.wChest || 0)) * Math.min(1, dt * 16);
   u.wTwist = (u.wTwist || 0) + ((a.dribble ? Math.max(-0.35, Math.min(0.35, (a.turn || 0) * 0.05)) : 0) - (u.wTwist || 0)) * k;
-  if (u.wShield < 0.01 && u.wChest < 0.01 && Math.abs(u.wTwist) < 0.01) return;
+  // Running with the ball: a little over it, arms out for balance, and the head down to the ball at
+  // each touch and up between (he looks at the play), less of it all when he knocks it on at a sprint.
+  const run = u.spd / (u.sy / S), dribbling = a.dribble && run > 0.8 && !u.one;
+  u.wDrib = (u.wDrib || 0) + ((dribbling ? Math.max(0.35, Math.min(1, 1 - (run - 5) / 3)) : 0) - (u.wDrib || 0)) * Math.min(1, dt * 5);
+  const D = a.drib, near = D ? Math.max(0, 1 - Math.min(D.eta != null && D.eta >= 0 ? D.eta : 9, D.since != null && D.since >= 0 ? D.since : 9) / 0.35) : 0;
+  u.wLook = (u.wLook || 0) + ((dribbling ? 0.35 + 0.65 * near : 0) - (u.wLook || 0)) * Math.min(1, dt * 9);
+  if (u.wShield < 0.01 && u.wChest < 0.01 && Math.abs(u.wTwist) < 0.01 && u.wDrib < 0.01) return;
   const f = u.face;
   _fwd.set(Math.cos(f), 0, -Math.sin(f)); _side.set(Math.sin(f), 0, Math.cos(f));
   if (u.wShield > 0.01) {
@@ -1519,6 +1560,12 @@ function layerPose(u, a, dt) {
     turnBone(B.ual, _fwd, 0.55 * w); turnBone(B.uar, _fwd, -0.55 * w); // arms out for balance
   }
   if (Math.abs(u.wTwist) > 0.01) turnBone(B.s3, _up, u.wTwist);
+  if (u.wDrib > 0.01) {
+    const w = u.wDrib;
+    turnBone(B.s2, _side, -0.1 * w);                                  // over the ball
+    turnBone(B.ual, _fwd, 0.24 * w); turnBone(B.uar, _fwd, -0.24 * w); // arms out for balance
+    turnBone(B.neck, _side, -0.3 * u.wLook * w);                      // eyes on the ball at the touch, up between
+  }
 }
 
 // Called every frame instead of pose() for a mocap figure. `a` is the same action description.
@@ -1627,6 +1674,7 @@ function animateFootballer(u, a, dt, t, simRate) {
   trunkPosture(u, dt);
   if (u.bones) layerPose(u, u.one && u.one.key === 'chestCtl' ? { ...a, chest: null } : a, dt);
   if (u.bones && a.drib && !u.one) dribbleReach(u, a.drib);
+  findSupport(u, gw);
   { const L = globalThis.__animLog; if (L) { if (a.shield) L.shield = (L.shield || 0) + 1; if (a.chest != null) L.chest = (L.chest || 0) + 1; } }   // test hook
   // Test hook: how far the kicking foot is from its contact frame when the ball leaves.
   if (globalThis.__animLog && a.strike != null && u.one && /^(kick|shoot|pass)/.test(u.one.key) && !u.one.logged && a.strike >= 0.11) { u.one.logged = true; const c = F.clips[u.one.key]; (globalThis.__animLog.kickSync = globalThis.__animLog.kickSync || []).push(+(u.one.a.time - c.contact - (a.strike - 0.11) * k).toFixed(3)); }
@@ -1949,7 +1997,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           const mvx = u.lx == null ? 0 : px - u.lx, mvz = u.lx == null ? 0 : pz - u.lz;
           const speed = frozen ? 0 : Math.hypot(mvx, mvz) / dt;
           u.lx = px; u.lz = pz;
-          p.position.x = px; p.position.z = pz;
+          p.position.x = px + (u.offX || 0); p.position.z = pz + (u.offZ || 0);   // (with the turning offset, pivotStep; held while paused)
           { const hd = p.userData.head, det = hd && hd.userData.detail; if (det) det.visible = camera.position.distanceToSquared(p.position) < 324; }   // eyes and lips only within 18 m of the camera
           if (frozen) return;
           const a = { speed: Math.min(speed, 11), power: 1 };
@@ -1988,7 +2036,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           // Only real touches count (not the moment he takes over the ball), and only with the ball at his feet.
           if (dribble && sim.drib && sim.drib.side === side && sim.drib.idx === i && ballNear < 2.5) {
             const tc = sim.touch && sim.touch.side === side && sim.touch.idx === i && !sim.touch.chest ? sim.touch : null;
-            a.drib = { eta: (sim.drib.next - sim.t) / simRate, since: tc ? (sim.t - tc.t0) / simRate : null, t0: tc ? tc.t0 : null, foot: sim.drib.nextFoot || 1, lastFoot: tc ? tc.foot : null };
+            a.drib = { eta: (sim.drib.next - sim.t) / simRate, since: tc ? (sim.t - tc.t0) / simRate : null, t0: tc ? tc.t0 : null, foot: sim.drib.nextFoot || 1, lastFoot: tc ? tc.foot : null, why: tc ? tc.why : null };
           }
           const jockey = !dribble && !cel && speed < 3.6 && ballDist > 1.5;
           let want = speed < 0.9 || jockey || a.dive || a.ready || a.hold ? ballAng : moveAng;
@@ -2008,6 +2056,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
             if (still && Math.abs(err) > 0.6) { a.turnStep = err; turned = 0; }
             else turned = turn(u, want, dt * (still ? 1.5 : a.strike != null ? 22 : 9));
           }
+          pivotStep(u, p, px, pz, turned, dt, !dribble);
           p.rotation.y = u.face;
           if (u.shadows) u.shadows.rotation.y = -u.face;
           a.turn = turned / dt; a.rel = speed > 0.5 ? wrap(moveAng - u.face) : 0; a.look = wrap(ballAng - u.face); a.near = ballDist < 7 && by < 1.2; a.dribble = dribble;
@@ -2073,7 +2122,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       if (ballFix && by < BALL_R + 0.3) {
         const dx = ballFix.x - bx, dz = ballFix.z - bz, dd = Math.hypot(dx, dz);
         if (dd < 0.8) { const k = ballFix.w * Math.min(1, 0.45 / Math.max(1e-6, dd)); rbx += dx * k; rbz += dz * k; }
-        const D = globalThis.__dribLog; if (D && ballFix.w > 0.7) D.push([+dd.toFixed(3), +ballFix.w.toFixed(2), +(-(dx * Math.cos(ballFix.f) - dz * Math.sin(ballFix.f))).toFixed(3), +(-(dx * Math.sin(ballFix.f) + dz * Math.cos(ballFix.f))).toFixed(3)]);    // test hook: the boot-to-ball gap near contact (before the correction), how near, and the ball's offset from the boot: ahead (+) and to his right (+)
+        const D = globalThis.__dribLog; if (D && ballFix.w > 0.7) D.push([+dd.toFixed(3), +ballFix.w.toFixed(2), +(-(dx * Math.cos(ballFix.f) - dz * Math.sin(ballFix.f))).toFixed(3), +(-(dx * Math.sin(ballFix.f) + dz * Math.cos(ballFix.f))).toFixed(3), ballFix.why || (ballFix.eta ? 'before' : '?')]);    // test hook: the boot-to-ball gap near contact (before the correction), how near, and the ball's offset from the boot: ahead (+) and to his right (+)
       }
       ballFix = null;
       ball.position.set(rbx, by, rbz);
@@ -2494,18 +2543,49 @@ export async function athleteLab(container, { view = 'front', classic = false, c
     // The match's own locomotion (blended gaits, phase-locked strides, the trunk's posture), run in
     // place for a while at a speed in m/s and then held: what a player looks like walking, jogging or
     // sprinting in a match, for screenshots. Each player stops at the same share of his stride.
-    locomote(speed, secs = 2, share = null, dt = 1 / 60) {
+    // extra: more of the action (e.g. { dribble: true, drib: { eta: 0.05 } } for a player on the ball just before a touch).
+    locomote(speed, secs = 2, share = null, dt = 1 / 60, extra = {}) {
       frozen = -1;
       for (const { f } of figs) {
         const u = f.userData, p0 = f.position.clone(), r0 = f.rotation.y;
         u.one = null; u.spd = speed; u.prevSpd = speed; u.phase = 0;
         for (const a2 of Object.values(u.act)) a2.stop();
         for (const k of LOCO) if (u.act[k]) { u.act[k].enabled = true; u.act[k].play(); u.w[k] = 0; }
-        for (let i = 0; i < secs / dt; i++) animateFootballer(u, { speed, rel: 0, turn: 0, look: 0 }, dt, i * dt, 1);
-        if (share != null && u.phase != null) { let n = 0; while (Math.abs(((u.phase % 1) + 1) % 1 - share) > dt * 1.5 && n++ < 400) animateFootballer(u, { speed, rel: 0, turn: 0, look: 0 }, dt / 2, secs, 1); }
+        for (let i = 0; i < secs / dt; i++) animateFootballer(u, { speed, rel: 0, turn: 0, look: 0, ...extra }, dt, i * dt, 1);
+        if (share != null && u.phase != null) { let n = 0; while (Math.abs(((u.phase % 1) + 1) % 1 - share) > dt * 1.5 && n++ < 400) animateFootballer(u, { speed, rel: 0, turn: 0, look: 0, ...extra }, dt / 2, secs, 1); }
         f.position.copy(p0); f.rotation.y = r0; f.updateMatrixWorld(true);
       }
       draw(); return true;
+    },
+    // Running round a curve at `speed` m/s, turning `rate` rad/s to his left, with the match's own
+    // locomotion: how fast a planted toe is dragged across the grass (median and 90th percentile,
+    // m/s), with the view's turning about the planted foot (pivot) or about his middle.
+    curveTest(speed, rate = 1.5, secs = 4, pivot = true, dt = 1 / 60) {
+      const rows = [];
+      for (const { f, name } of figs) {
+        const p0 = f.position.clone(), r0 = f.rotation.clone(), u = f.userData;
+        u.one = null; u.spd = speed; u.prevSpd = speed; u.offX = 0; u.offZ = 0; u.support = null; u.face = 0; u.phase = 0;
+        for (const a2 of Object.values(u.act)) a2.stop();
+        for (const k of LOCO) if (u.act[k]) { u.act[k].enabled = true; u.act[k].play(); u.w[k] = 0; }
+        const at = n => { const b = u.model.getObjectByName(n), v = new THREE.Vector3(); b.getWorldPosition(v); return v; };
+        const R = speed / rate, fr = [];
+        for (let i = 0; i < secs / dt; i++) {
+          const t = i * dt, th = rate * t, px = R * Math.sin(th), pz = -R * (1 - Math.cos(th)), turned = i ? rate * dt : 0;
+          u.face = th;
+          pivotStep(u, f, px, pz, turned, dt, pivot);
+          f.rotation.y = u.face;
+          animateFootballer(u, { speed, rel: 0, turn: turned / dt, look: 0 }, dt, t, 1);
+          f.updateMatrixWorld(true);
+          if (t > 1) { const l = at('ball_l'), r = at('ball_r'); fr.push({ l: [l.x, l.y, l.z], r: [r.x, r.y, r.z] }); }
+        }
+        const floor = Math.min(...fr.map(q => Math.min(q.l[1], q.r[1]))), slip = [];
+        for (let i = 1; i < fr.length; i++) for (const sd of ['l', 'r']) { const q = fr[i][sd], o = fr[i - 1][sd]; if (q[1] < floor + 0.025 && o[1] < floor + 0.025) slip.push(Math.hypot(q[0] - o[0], q[2] - o[2]) / dt); }
+        slip.sort((a2, b2) => a2 - b2);
+        rows.push({ name, median: slip[slip.length >> 1] || 0, p90: slip[Math.floor((slip.length - 1) * 0.9)] || 0, n: slip.length });
+        f.position.copy(p0); f.rotation.copy(r0); u.offX = 0; u.offZ = 0; u.support = null; f.updateMatrixWorld(true);
+      }
+      const m = k => +(rows.reduce((a2, r) => a2 + r[k], 0) / rows.length).toFixed(3);
+      return { speed, rate, pivot, slipMedian: m('median'), slipP90: m('p90'), samples: m('n') };
     },
     clipLength(k) { const a2 = figs[0].f.userData.act[k]; return a2 ? a2.getClip().duration : 0; },
     // Posture of each player now: the trunk's lean (pelvis to neck, degrees forward of vertical, in

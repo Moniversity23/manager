@@ -45,6 +45,8 @@ Keep the prototype separate while it is judged. If accepted later, retain the cu
 - Crossfade controller for existing gait and action clips: **implemented; verified in headless Chrome on 2026-12-01** (the athlete loads, gaits and actions switch, no errors).
 - 22 match-LOD instances and runtime renderer counters: **implemented**. They failed to load on 2026-12-01 because the lab's fixed 60 s limit was too short for 22 athletes on this machine; `athleteLab` now takes `timeoutMs` and the lab passes 3 minutes. Device measurement is still pending.
 - Turns on the spot: **in the game since 2026-12-01**, verified in the athlete lab (frame sequence) and in a headless match. A standing player steps round; a turn gives way cleanly when he moves.
-- New Blender-authored body, new Mixamo retargets, dedicated dribbling clip/contact, and ball interaction: **not produced or accepted**.
+- Turning while running: **in the game since 2026-12-01** below sprint speed. The runner turns about his planted foot, and the lab's `curveTest` measures how far that toe is dragged. A sprinter and the player on the ball still turn about their middle.
+- Running with the ball: **posture and touch timing improved on 2026-12-01** (leaning over the ball, the head down at each touch, a touch to take the ball round when the play turns). It is still an overlay on the run.
+- New Blender-authored body, new Mixamo retargets, a dedicated dribbling clip, and ball interaction: **not produced or accepted**.
 - Physical-GPU/mobile performance and retargeting the candidate's 259 clips: **pending**.
 
