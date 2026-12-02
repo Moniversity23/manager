@@ -36,6 +36,8 @@ const LOOK = require('./look');
 const { mergeForRenderer } = require('./studio/appearanceService');
 const KITS = require('./studio/kits');
 const REGIONAL = require('./engine/regionalEngine');
+const ACAD = require('./engine/academyEngine');
+const EV = require('./engine/events');
 const RENAMES = require('./data/renames.json');
 const { migrate, SAVE_VERSION } = require('./migrations');
 
@@ -92,6 +94,7 @@ class GameWorld {
     this.newsSeq = 0;
     this.challenges = null;
     this.intl = null;
+    this.eventLog = [];
     this._inboxSeq = 0;
     if (!opts._fromSave) {
       this._build(opts);
@@ -651,6 +654,7 @@ class GameWorld {
         if (rep.motm && rep.motm.playerId === p.id) { p.seasonStats.motm = (p.seasonStats.motm || 0) + 1; p.history.motm = (p.history.motm || 0) + 1; }
         if (x.st) { const t = p.seasonStats.tl || (p.seasonStats.tl = { p: 0, c: 0, t: 0, i: 0, d: 0 }); for (const k of ['p', 'c', 't', 'i', 'd']) t[k] += x.st[k] || 0; }
         if (side === rep.myKey && p.clubId === me.id) p.ratings = [...(p.ratings || []), x.rating].slice(-5);
+        if (side === rep.myKey && p.origin && p.origin.kind === 'academy' && !p.origin.debut && p.clubId === p.origin.clubId) { p.origin.debut = [this.season, week]; EV.emit(this, 'PlayerDebut', { playerId: p.id, clubId: p.clubId }); this.notify('youth', `🌟 ${p.name} made his first-team debut — the first from the ${p.origin.country} academy to play for you this way.`, { playerId: p.id }); }
       }
       H.recordMatch(this, rep);
     }
@@ -676,11 +680,15 @@ class GameWorld {
     if (myReport) NEWS.myMatch(this, myReport);
     NEWS.weekly(this, week, ws.upsets);
 
-    // Finance: weekly postings for every club, then close the period
+    // Foreign academies: building work, prospects growing and leaving, new boys arriving
+    ACAD.weekly(this);
+
+    // Finance: weekly postings for every club (academies' running costs included), then close the period
     const loanedOut = [...this.players.values()].filter(p => p.loan && !p.retired);
     for (const c of this.clubs) {
       const salary = FIN.weeklyPostings(c, { econ: this.econ, isManagerClub: c.id === me.id, loanedOut });
       if (salary) this.manager.wealth += salary;
+      ACAD.postUpkeep(this, c);
       FIN.closePeriod(c);
     }
     if (me.finance.balance >= 10_000_000) AW.unlock(this, 'millionaire');
@@ -1067,12 +1075,17 @@ class GameWorld {
       const isMe = c.id === me.id;
       const made = YOUTH.intake(this, c, CFG);
       const promoted = YOUTH.promoteYouth(this, c, isMe);
+      for (const p of promoted) EV.emit(this, 'PlayerPromoted', { playerId: p.id, clubId: c.id, auto: true });
       if (isMe) {
         if (made.length) this.notify('youth', `🎓 Youth intake: ${made.map(p => `${p.name} (${p.position}, ${p.age})`).join(', ')}.`);
         if (promoted.length) this.notify('youth', `Over-age academy players moved to the first-team squad: ${promoted.map(p => p.name).join(', ')}.`);
       }
     }
     YOUTH.generateWonderkids(this);
+    // Foreign academies: the season goes into each academy's record; AI clubs' academies send boys up
+    { const ar = ACAD.seasonEnd(this, new RNG(hashString(`acad-ai:${this.seed}:${this.season}`)));
+      for (const line of ar.report) this.notify('youth', `🌍 ${line}.`);
+      for (const o of ar.opened) NEWS.story(this, 'club', `${o.club} open an academy in ${o.country}`, `${o.club} have opened a youth academy in ${o.city}, ${o.country}, to find and develop young players there.`, [o.clubId], this.clubById(o.clubId)?.country === me.country ? 'nation' : 'world'); }
     // AI clubs keep academies and squads to a sensible size; the released players become free agents.
     for (const c of this.clubs) {
       if (c.id === me.id) continue;
@@ -1417,7 +1430,12 @@ class GameWorld {
 
   // ── news, leaderboard ───────────────────────────────────────────
   newsFeed(filter) { return NEWS.feed(this, filter); }
-  onTransfer(p, from, to, fee) { NEWS.transfer(this, p, from, to, fee); }
+  onTransfer(p, from, to, fee) {
+    NEWS.transfer(this, p, from, to, fee);
+    const quiet = !((from && (from.id === this.manager.clubId || from.id === this.manager.ownedClubId)) || to.id === this.manager.clubId || to.id === this.manager.ownedClubId) && fee < 5_000_000;
+    if (from) EV.emit(this, 'PlayerSold', { playerId: p.id, name: p.name, fromClubId: from.id, toClubId: to.id, fee }, { quiet });
+    EV.emit(this, 'PlayerSigned', { playerId: p.id, name: p.name, fromClubId: from ? from.id : null, toClubId: to.id, fee }, { quiet });
+  }
   leaderboardEntry() {
     const c = this.club();
     return { careerId: this.manager.careerId || `${this.seed}:${c.country}`, code: this.manager.challengeCode || null, manager: this.manager.name, club: c.name,
@@ -1866,8 +1884,18 @@ class GameWorld {
     if (!p) return { ok: false, error: 'Player not in youth' };
     me.youth = me.youth.filter(x => x.id !== p.id);
     me.squad.push(p);
+    EV.emit(this, 'PlayerPromoted', { playerId: p.id, clubId: me.id });
     return { ok: true, player: p.name };
   }
+
+  // ── foreign academies (src/engine/academyEngine.js) ──
+  establishAcademy(country) { return ACAD.establish(this, this.club(), String(country || '')); }
+  upgradeAcademy(id) { return ACAD.upgrade(this, this.club(), String(id || '')); }
+  setAcademyBudget(id, budget) { return ACAD.setBudget(this, this.club(), String(id || ''), String(budget || '')); }
+  closeAcademy(id) { return ACAD.close(this, this.club(), String(id || '')); }
+  signProspect(id, playerId) { return ACAD.sign(this, this.club(), String(id || ''), Number(playerId)); }
+  rejectProspect(id, playerId) { return ACAD.reject(this, this.club(), String(id || ''), Number(playerId)); }
+  monitorProspect(id, playerId) { return ACAD.monitor(this, this.club(), String(id || ''), Number(playerId)); }
 
   upgradeFacility(type, clubId = this.manager.clubId) {
     const c = this.clubById(clubId);
@@ -1888,7 +1916,7 @@ class GameWorld {
     found.sort((a, b) => b.pot - a.pot || a.id - b.id);
     const top = found.slice(0, 8);
     SCOUT.reveal(this, top.map(x => x.id), 70);
-    const fogged = top.map(x => { const p = this.players.get(x.id); const f = SCOUT.fogRow(this, p, { ...x }, me); return { ...f, ovr: f.ovr, pot: f.pot }; });
+    const fogged = top.map(x => { const p = this.players.get(x.id); const f = SCOUT.fogRow(this, p, { ...x, look: mergeForRenderer(p) }, me); return { ...f, ovr: f.ovr, pot: f.pot }; });
     return { ok: true, players: fogged, region, countries };
   }
 
@@ -2277,9 +2305,10 @@ class GameWorld {
       ...this._careerViews(c, lg),
       decisions: this._decisions(c, budget),
       dressingRoom: DR.view(this, c),
+      academyNetwork: ACAD.view(this, c),
       scouting: {
-        slots: SCOUT.slots(c), fee: SCOUT.SCOUT_FEE[clamp(c.division, 1, 4) - 1], reports: (this.scouting.reports || []).slice(0, 15),
-        assignments: (this.scouting.assignments || []).map(a => { const p = this.players.get(a.playerId); return p ? { playerId: p.id, name: p.name, position: p.position, age: p.age, club: p.clubId != null ? this.clubById(p.clubId)?.name : 'Free agent', known: SCOUT.knowledge(this, p, c), weeksLeft: SCOUT.weeksToReport(this, p, c) } : null; }).filter(Boolean),
+        slots: SCOUT.slots(c), fee: SCOUT.SCOUT_FEE[clamp(c.division, 1, 4) - 1], reports: (this.scouting.reports || []).slice(0, 15).map(r => { const p = this.players.get(r.playerId); return p ? { ...r, look: mergeForRenderer(p), clubId: p.clubId } : r; }),
+        assignments: (this.scouting.assignments || []).map(a => { const p = this.players.get(a.playerId); return p ? { playerId: p.id, look: mergeForRenderer(p), clubId: p.clubId, name: p.name, position: p.position, age: p.age, club: p.clubId != null ? this.clubById(p.clubId)?.name : 'Free agent', known: SCOUT.knowledge(this, p, c), weeksLeft: SCOUT.weeksToReport(this, p, c) } : null; }).filter(Boolean),
       },
       international: INTL.view(this),
       news: NEWS.feed(this, 'all').slice(0, 30),
@@ -2331,7 +2360,7 @@ class GameWorld {
       cups: this.cups, achievements: this.achievements, records: this.records, jobOffers: this.jobOffers, staffMarket: this.staffMarket,
       sponsorOffers: this.sponsorOffers, flags: this.flags,
       knowledge: this.knowledge, scouting: this.scouting, negotiations: this.negotiations, news: this.news, newsSeq: this.newsSeq,
-      challenges: this.challenges, intl: this.intl, archive: this.archive,
+      challenges: this.challenges, intl: this.intl, archive: this.archive, eventLog: this.eventLog || [],
       clubs: this.clubs.map(c => c.toData()),
       players: [...this.players.values()].map(p => p.toData()),
       leagues: this.leagues.map(l => l.toData()),
@@ -2377,6 +2406,7 @@ class GameWorld {
     w.newsSeq = data.newsSeq || 0;
     w.challenges = data.challenges || null;
     w.intl = data.intl || null;
+    w.eventLog = data.eventLog || [];
     w.manager.delegate ??= { contracts: false, bids: false };
     w.pyramids = data.pyramids;
     for (const pd of data.players) w.players.set(pd.id, Player.fromData(pd));
@@ -2387,7 +2417,7 @@ class GameWorld {
     // so new players could reuse saved ids. Counters are saved and restored above max(saved id) + 1.
     const maxPid = Math.max(0, ...[...w.players.keys()]);
     const maxCid = Math.max(0, ...w.clubs.map(c => c.id));
-    w.ids = { pid: Math.max(data.ids?.pid || 1, maxPid + 1), cid: Math.max(data.ids?.cid || 1, maxCid + 1) };
+    w.ids = { pid: Math.max(data.ids?.pid || 1, maxPid + 1, ACAD.maxProspectId(w) + 1), cid: Math.max(data.ids?.cid || 1, maxCid + 1) };
     if (data._needsSeasonStart) w._startSeason();
     if (!w.intl) INTL.init(w);
     if (!w.challenges) { CH.startSeason(w); if (!w.weekState) w._setNextChallenge(); }

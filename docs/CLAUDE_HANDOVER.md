@@ -48,7 +48,7 @@ See `docs/INTEGRATION_CHANGELOG.md`. In short:
 * **Matchday interface refresh (2026-11-30):** the dashboard leads with the next fixture, uses generated
   club marks and recent form, and keeps the table, decisions, inbox and XI visible below. The green
   matchday theme and touch-sized controls carry through navigation and the broadcast match HUD. No save
-  or simulation fields changed. The UI shell cache is now `gaffer-shell-v32` (2026-12-01).
+  or simulation fields changed. The UI shell cache is now `gaffer-shell-v33` (2026-12-03).
 * **Realism milestone (2026-11-28, section 15; evidence in `docs/evidence/m15/`):**
   * athletes stand upright (the rebind keeps the animation's rest), with photographic skins by
     heritage and age, four eye colours, image-based light and fuller beards;
@@ -139,7 +139,7 @@ cd tools/character-pipeline && node build-bodies.mjs [--export]   # the earlier 
   * half-start timing;
   * screenshots of every hub on desktop and phone.
 * **Deploy:** push `main`; the Pages workflow builds, lints and uploads `public/`. Bump `CACHE` in
-  `public/sw.js` when shipped files change (now `gaffer-shell-v32`).
+  `public/sw.js` when shipped files change (now `gaffer-shell-v33`).
 * **Audio builds** (Python 3.12 with kokoro-onnx, soundfile and numpy, in a venv outside git):
   `tools/commentary/README.md` and `tools/stadium-audio/README.md`.
 

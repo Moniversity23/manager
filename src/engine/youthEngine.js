@@ -20,6 +20,8 @@ const REGIONS = {
   'Japan/Korea':    { boosts: ['workRate', 'passing'],   label: 'Work Rate & Precision' },
   'North America':  { boosts: ['pace', 'strength'],      label: 'Athleticism' },
   'Caribbean':      { boosts: ['pace', 'dribbling'],     label: 'Pace & Flair' },
+  'North Africa':   { boosts: ['dribbling', 'passing'],  label: 'Technique & Close Control' },
+  'Central America': { boosts: ['dribbling', 'workRate'], label: 'Agility & Tenacity' },
 };
 
 const COUNTRY_REGION = {
@@ -31,6 +33,9 @@ const COUNTRY_REGION = {
   Sweden: 'Scandinavia', Norway: 'Scandinavia', Denmark: 'Scandinavia',
   Japan: 'Japan/Korea', Korea: 'Japan/Korea',
   USA: 'North America', Canada: 'North America', Australia: 'North America',
+  // Foreign-academy nations (src/engine/academyEngine.js)
+  'Ivory Coast': 'West Africa', Cameroon: 'West Africa', Morocco: 'North Africa',
+  Mexico: 'Central America', Portugal: 'Western Europe', Netherlands: 'Western Europe', 'South Korea': 'Japan/Korea',
 };
 
 function getRegion(country) { return COUNTRY_REGION[country] || 'Western Europe'; }

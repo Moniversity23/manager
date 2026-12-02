@@ -1,7 +1,7 @@
 // src/migrations.js — save-schema migrations. Every schema change gets a step here; saves are
 // never silently dropped. A save from a newer version is refused with a clear message.
 
-const SAVE_VERSION = 11;
+const SAVE_VERSION = 12;
 const RENAMES = require('./data/renames.json');
 const { RNG, hashString } = require('./utils');
 const { nameFromHash } = require('./names');
@@ -228,7 +228,20 @@ function v10to11(d) {
   return d;
 }
 
-const STEPS = { 6: v6to7, 7: v7to8, 8: v8to9, 9: v9to10, 10: v10to11 };
+// v11 → v12 (2026-12-02): foreign academies, the event log and the club and player records that
+// grow from them. Everything new is optional with safe defaults (a club without academies, a player
+// without an academy origin), so nothing existing is changed or dropped; this step only records the
+// version and tells the manager what is new.
+function v11to12(d) {
+  d.eventLog = Array.isArray(d.eventLog) ? d.eventLog : [];
+  for (const c of d.clubs || []) if (c.academies != null && !Array.isArray(c.academies)) delete c.academies;
+  d.inbox = (d.inbox || []).concat([{ id: (d.inboxSeq || 0) + 1, season: d.season, week: d.currentWeek, type: 'system', text: 'Game updated: you can now open up to three foreign academies (Team → Academy). Your career, players and history are unchanged.' }]);
+  d.inboxSeq = (d.inboxSeq || 0) + 1;
+  d._v = 12;
+  return d;
+}
+
+const STEPS = { 6: v6to7, 7: v7to8, 8: v8to9, 9: v9to10, 10: v10to11, 11: v11to12 };
 
 function migrate(raw, deps) {
   let d = raw;

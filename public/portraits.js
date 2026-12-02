@@ -9,18 +9,21 @@
 // shared by every element showing the same player. Off when the close-up bodies are switched off
 // (Settings), without WebGL, or with the classic figures; the drawn portrait then stays.
 (function () {
-  const VERSION = 'p1';                    // bump when the portrait's framing or lighting changes
+  const VERSION = 'p2';                    // bump when the portrait's framing or lighting changes (p2: 2026-12-02 studio headshot)
   const DB = 'gaffer-portraits', STORE = 'img', KEEP = 800;
   const want = new Map();                  // key → { look, kit, gk } for the portraits on screen
   const urls = new Map();                  // key → object URL, made this session
   const queue = [], queued = new Set();
+  const background = [], inBackground = new Set();   // made when nothing on screen is waiting (prewarm)
   let busy = false, mod = null, failed = 0, observer = null, dbp = null;
   let enabledFn = () => (typeof window.portraits3d === 'function' ? window.portraits3d() : true);   // the game's setting (index.html)
 
   // FNV-1a over a string: a short, stable key.
   function hash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
-  function keyFor(look, kit, gk) { return VERSION + '-' + hash(JSON.stringify([look, kit, !!gk])); }
-  function register(look, kit, gk) { const k = keyFor(look, kit, gk); if (!want.has(k)) want.set(k, { look, kit, gk: !!gk }); return k; }
+  // Portrait style (Settings): the dark studio or the light headshot backdrop; part of the key.
+  const styleOf = () => (typeof window.portraitStyle === 'function' ? window.portraitStyle() : 'studio');
+  function keyFor(look, kit, gk) { const st = styleOf(); return VERSION + '-' + (st === 'studio' ? '' : st + '-') + hash(JSON.stringify([look, kit, !!gk])); }
+  function register(look, kit, gk) { const k = keyFor(look, kit, gk); if (!want.has(k)) want.set(k, { look, kit, gk: !!gk, style: styleOf() }); return k; }
 
   function db() {
     if (dbp) return dbp;
@@ -56,18 +59,19 @@
     if (busy) return;
     busy = true;
     try {
-      while (queue.length) {
-        if (!enabledFn() || failed > 3) { queue.length = 0; queued.clear(); break; }
-        const k = queue.shift(); queued.delete(k);
+      while (queue.length || background.length) {
+        if (!enabledFn() || failed > 3) { queue.length = 0; queued.clear(); background.length = 0; inBackground.clear(); break; }
+        const bg = !queue.length;
+        const k = bg ? background.shift() : queue.shift(); (bg ? inBackground : queued).delete(k);
         if (urls.has(k)) { show(k); continue; }
-        if (!document.querySelector(`.pt[data-pk="${k}"]`)) continue;          // no longer on screen
+        if (!bg && !document.querySelector(`.pt[data-pk="${k}"]`)) continue;   // no longer on screen
         const saved = await idbGet(k);
         if (saved && saved.blob) { urls.set(k, URL.createObjectURL(saved.blob)); show(k); continue; }
         const w = want.get(k); if (!w) continue;
         await idle();
         try {
           mod = mod || await import('./match3d.js');
-          const blob = await mod.renderPortrait(w.look, { kit: w.kit, gk: w.gk });
+          const blob = await mod.renderPortrait(w.look, { kit: w.kit, gk: w.gk, style: w.style });
           if (!blob) { failed++; continue; }
           urls.set(k, URL.createObjectURL(blob)); show(k); idbPut(k, blob);
         } catch (e) { failed++; console.warn('portrait unavailable', e && e.message); }
@@ -76,28 +80,52 @@
   }
   const idle = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 30)));
 
-  // Finds portraits on screen that can be upgraded, the ones already made first.
+  // Finds portraits that can be upgraded, the ones already made first. Only portraits in view (or
+  // just below it) are queued, so a long list renders as it is scrolled, not all at once.
+  function visible(el) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;                                   // hidden (closed window, other tab)
+    const H = (window.innerHeight || 800) * 1.6, W = window.innerWidth || 1200;
+    return r.bottom > -200 && r.top < H && r.right > -50 && r.left < W + 50;
+  }
   function scan(root) {
     if (!enabledFn()) return;
     const els = (root || document).querySelectorAll ? (root || document).querySelectorAll('.pt[data-pk]:not([data-done="1"])') : [];
     for (const el of els) {
       const k = el.dataset.pk;
       if (urls.has(k)) { show(k); continue; }
-      if (!queued.has(k) && want.has(k)) { queued.add(k); queue.push(k); }
+      if (!queued.has(k) && want.has(k) && visible(el)) { queued.add(k); queue.push(k); }
     }
     if (queue.length) pump();
+  }
+  // Portraits worth having before they are needed (the manager's own squad): made, one at a time,
+  // only when nothing on screen is waiting, and kept in the cache.
+  function prewarm(items) {
+    if (!enabledFn() || !Array.isArray(items)) return 0;
+    let n = 0;
+    for (const it of items.slice(0, 40)) {
+      if (!it || !it.look) continue;
+      const k = register(it.look, it.kit || {}, it.gk);
+      if (urls.has(k) || queued.has(k) || inBackground.has(k)) continue;
+      inBackground.add(k); background.push(k); n++;
+    }
+    if (n) setTimeout(pump, 1500);
+    return n;
   }
   let pending = 0;
   function watch() {
     if (observer || typeof MutationObserver === 'undefined' || !document.body) return;
-    observer = new MutationObserver(() => { if (pending) return; pending = requestAnimationFrame(() => { pending = 0; scan(document); }); });
+    const later = () => { if (pending) return; pending = requestAnimationFrame(() => { pending = 0; scan(document); }); };
+    observer = new MutationObserver(later);
     observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('scroll', later, { capture: true, passive: true });   // lists and windows that scroll
+    window.addEventListener('resize', later, { passive: true });
     scan(document);
   }
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch(); }
 
-  function state() { return { made: urls.size, queued: queue.length, busy, failed, wanted: want.size, enabled: enabledFn() }; }
+  function state() { return { made: urls.size, queued: queue.length, background: background.length, busy, failed, wanted: want.size, enabled: enabledFn() }; }
   // forget(): a setting changed (portraits back to drawn ones) — the made ones stay cached for later.
   function setEnabled(fn) { enabledFn = typeof fn === 'function' ? fn : () => !!fn; if (enabledFn()) scan(document); }
-  window.GafferPortraits = { register, keyFor, scan, state, setEnabled, version: VERSION };
+  window.GafferPortraits = { register, keyFor, scan, prewarm, state, setEnabled, version: VERSION };
 })();

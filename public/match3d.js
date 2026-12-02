@@ -2847,27 +2847,59 @@ async function portraitStage() {
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x18202a);
-  try { scene.environment = await environmentFor(renderer, 'room'); scene.environmentIntensity = 0.5; } catch (e) { /* direct lights only */ }
-  scene.add(new THREE.HemisphereLight(0xe4ecff, 0x2a2622, 0.55));
-  const key = new THREE.DirectionalLight(0xfff0de, 2.3), fill = new THREE.DirectionalLight(0xd6e4ff, 0.7), rim = new THREE.DirectionalLight(0xcfe0ff, 1.6);
+  try { scene.environment = await environmentFor(renderer, 'room'); scene.environmentIntensity = 0.55; } catch (e) { /* direct lights only */ }
+  scene.add(new THREE.HemisphereLight(0xe4ecff, 0x2a2622, 0.42));
+  // Studio headshot lighting: a large warm key from the camera's left and above, a soft cool fill,
+  // and a strong rim behind him that lifts his hair and shoulders off the backdrop.
+  const key = new THREE.DirectionalLight(0xfff0de, 2.6), fill = new THREE.DirectionalLight(0xd6e4ff, 0.55), rim = new THREE.DirectionalLight(0xdfe9ff, 2.4);
   scene.add(key, key.target, fill, fill.target, rim, rim.target);
-  // The backdrop: a soft radial gradient, a little of his club's colour in a dark studio grey.
-  const bc = document.createElement('canvas'); bc.width = bc.height = 128;
+  // The backdrop: a lit studio wall, a little of his club's colour, darker towards the edges.
+  const bc = document.createElement('canvas'); bc.width = bc.height = 256;
+  const out = document.createElement('canvas');
   const backTex = new THREE.CanvasTexture(bc); backTex.colorSpace = THREE.SRGBColorSpace;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: backTex, toneMapped: false, depthWrite: false }));
   scene.add(back);
   const camera = new THREE.PerspectiveCamera(24, 1, 0.05, 20);
   const F = await loadFootballer();
-  PSTAGE = { renderer, scene, camera, key, fill, rim, back, bc, backTex, F, looks: lookKit(true), canvas };
+  PSTAGE = { renderer, scene, camera, key, fill, rim, back, bc, backTex, F, looks: lookKit(true), canvas, out };
   return PSTAGE;
 }
 function releasePortraitStage() {
   const P = PSTAGE; PSTAGE = null; if (!P) return;
   try { P.renderer.dispose(); P.renderer.forceContextLoss(); } catch (e) { /* gone already */ }
 }
-export async function renderPortrait(look, { kit = {}, gk = false, size = 224, type = 'image/webp', yaw = -0.42 } = {}) {
+// A softer skin for the close-up: a little sheen at the edges (light through skin), less of the
+// plastic shine, and eye whites that are not paper-white. Portrait only; match players keep theirs.
+function portraitSkin(fig) {
+  fig.traverse(o => {
+    if (!o.isMesh) return;
+    const swap = m => {
+      if (!m || !m.userData || !m.userData.eye || m.userData.portrait || !m.isMeshStandardMaterial || !m.customProgramCacheKey || m.customProgramCacheKey() !== 'athlete-skin2') return m;
+      // Everything of the original (maps, transparency, depth and offset settings of the face-detail
+      // layer) is kept; only the finish changes.
+      const pm = new THREE.MeshPhysicalMaterial();
+      THREE.MeshStandardMaterial.prototype.copy.call(pm, m);
+      pm.defines = { STANDARD: '', PHYSICAL: '' };
+      pm.roughness = Math.min(m.roughness, 0.58); pm.sheen = 0.45; pm.sheenRoughness = 0.6; pm.sheenColor = new THREE.Color(0.95, 0.52, 0.42); pm.specularIntensity = 0.55; pm.envMapIntensity = 0.8;
+      pm.userData = { eye: m.userData.eye, portrait: true };
+      const base = m.onBeforeCompile;
+      pm.onBeforeCompile = (sh, r) => {
+        base.call(m, sh, r);
+        sh.fragmentShader = sh.fragmentShader.replace('if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;', 'if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb * vec3(0.86, 0.84, 0.82);');
+      };
+      pm.customProgramCacheKey = () => 'athlete-skin-portrait';
+      return pm;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+  });
+}
+// One portrait at a time: they share one stage, so a call made while another is being drawn waits
+// for it (two figures in the scene at once would end up in one picture).
+let PLOCK = Promise.resolve();
+export function renderPortrait(look, opts = {}) { const run = PLOCK.then(() => renderPortraitNow(look, opts)); PLOCK = run.catch(() => null); return run; }
+async function renderPortraitNow(look, { kit = {}, gk = false, size = 256, type = 'image/webp', yaw = -0.3, style = 'studio' } = {}) {
   if (!look || look.baseBody === 'classic' || look.baseBody === 'procedural') return null;
   const AS = await athleteFor(look); if (!AS) return null;
   const P = await portraitStage(), { renderer, scene, camera, F, looks } = P;
@@ -2880,6 +2912,7 @@ export async function renderPortrait(look, { kit = {}, gk = false, size = 224, t
     kitColours: { shirt: '#' + shirt.getHexString(), second: kit.second || '#ffffff', shorts: gk ? '#20242c' : (kit.shorts || '#f4f4f4'), socks: '#' + shirt.getHexString(), pattern: gk ? 0 : (KIT_PATTERN[kit.pattern] ?? 0) } };
   const fig = makeAthlete(F, AS.A, AS.hair, looks.geo, { ...m, gk, gloveColour: null });
   fig.rotation.y = -Math.PI / 2;                              // facing the camera's side (+Z), as on the podium
+  portraitSkin(fig);
   scene.add(fig);
   try {
     // A relaxed standing pose, the same frame for everyone.
@@ -2890,8 +2923,8 @@ export async function renderPortrait(look, { kit = {}, gk = false, size = 224, t
     const at = n => { const b = u.model.getObjectByName(n); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
     const head = at('head'), top = at('head_leaf') || head.clone().add(new THREE.Vector3(0, 0.2, 0)), neck = at('neck_01') || head;
     const hh = Math.max(0.12, top.y - neck.y);                // neck to the crown: his head's size in the scene
-    const yTop = top.y + hh * 0.16, yLow = neck.y - hh * 0.62, cy = (yTop + yLow) / 2, H = yTop - yLow;   // crown to the top of his chest
-    const dir = new THREE.Vector3(Math.sin(yaw), 0.05, Math.cos(yaw)).normalize();
+    const yTop = top.y + hh * 0.12, yLow = neck.y - hh * 0.38, cy = (yTop + yLow) / 2, H = yTop - yLow;   // a headshot: crown to the top of his shoulders
+    const dir = new THREE.Vector3(Math.sin(yaw), 0.03, Math.cos(yaw)).normalize();
     const dist = (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const aim = new THREE.Vector3(head.x, cy, head.z);
     camera.position.copy(aim).addScaledVector(dir, dist); camera.lookAt(aim);
@@ -2902,16 +2935,23 @@ export async function renderPortrait(look, { kit = {}, gk = false, size = 224, t
     P.fill.position.copy(aim).addScaledVector(dir, 2).addScaledVector(side, -2.2).add(new THREE.Vector3(0, 0.3, 0)); P.fill.target.position.copy(aim);
     P.rim.position.copy(aim).addScaledVector(dir, -2).addScaledVector(side, -1).add(new THREE.Vector3(0, 1.2, 0)); P.rim.target.position.copy(aim);
     // The backdrop behind him, filling the frame.
-    const g = P.bc.getContext('2d'), c1 = new THREE.Color(0x26303c).lerp(shirt, 0.16), c0 = c1.clone().multiplyScalar(1.45), c2 = c1.clone().multiplyScalar(0.55);
-    const grad = g.createRadialGradient(54, 44, 6, 64, 64, 92);
-    grad.addColorStop(0, '#' + c0.getHexString()); grad.addColorStop(0.6, '#' + c1.getHexString()); grad.addColorStop(1, '#' + c2.getHexString());
-    g.fillStyle = grad; g.fillRect(0, 0, 128, 128); P.backTex.needsUpdate = true;
+    const g = P.bc.getContext('2d'), light = style === 'light';
+    const c1 = light ? new THREE.Color(0xc9ced3).lerp(shirt, 0.05) : new THREE.Color(0x283039).lerp(shirt, 0.07);
+    const c0 = c1.clone().multiplyScalar(light ? 1.12 : 1.55), c2 = c1.clone().multiplyScalar(light ? 0.78 : 0.42);
+    const grad = g.createRadialGradient(118, 92, 10, 128, 120, 190);
+    grad.addColorStop(0, '#' + c0.getHexString()); grad.addColorStop(0.55, '#' + c1.getHexString()); grad.addColorStop(1, '#' + c2.getHexString());
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    if (!light) { const glow = g.createRadialGradient(200, 40, 4, 200, 40, 120); glow.addColorStop(0, `rgba(${Math.round(shirt.r * 255)},${Math.round(shirt.g * 255)},${Math.round(shirt.b * 255)},0.22)`); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = glow; g.fillRect(0, 0, 256, 256); }
+    P.backTex.needsUpdate = true;
     P.back.position.copy(aim).addScaledVector(dir, -0.9); P.back.lookAt(camera.position);
     const span = 2 * (dist + 0.9) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.15; P.back.scale.set(span, span, 1);
-    renderer.setSize(size, size, false);
+    // Rendered at twice the size and scaled down: smooth hair and edges.
+    renderer.setSize(size * 2, size * 2, false);
     renderer.render(scene, camera);
+    P.out.width = P.out.height = size;
+    { const o = P.out.getContext('2d'); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(P.canvas, 0, 0, size, size); }
     if (globalThis.__m3dDebug !== false) globalThis.__portraitDebug = { head: head.toArray(), top: top.toArray(), neck: neck.toArray(), aim: aim.toArray(), cam: camera.position.toArray(), H, fig: fig.position.toArray(), face: new THREE.Vector3(0, 0, 1).applyQuaternion(fig.getWorldQuaternion(new THREE.Quaternion())).toArray() };
-    return await new Promise(res => { try { P.canvas.toBlob(b => res(b), type, 0.86); } catch (e) { res(null); } });
+    return await new Promise(res => { try { P.out.toBlob(b => res(b), type, 0.88); } catch (e) { res(null); } });
   } finally {
     scene.remove(fig);
     fig.traverse(o => { if (o.isMesh) { if (o.geometry) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const x of ms) if (x && ![...ATH_MATS.values()].includes(x)) x.dispose(); } });

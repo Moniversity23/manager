@@ -32,6 +32,10 @@ MongoDB saves with a gzip-file fallback.
   captain; one-to-one talks (praise, demand, promise games, persuade to stay); team talks; transfer requests.
 - **Scouting fog:** other clubs' players show rating ranges until scouted; scout assignments write full reports;
   a better chief scout adds scouts and speeds them up.
+- **Foreign academies:** up to three abroad (25 countries), five levels with building time, running costs and a
+  development budget; prospects arrive during the season to be evaluated (ranges), monitored, signed on youth
+  contracts or let go; academy reports and history. AI clubs run academies too. Every player has a portrait
+  rendered from his own 3D athlete (studio or light headshot style), on every screen that lists players.
 - **Agents and contracts:** every player has an agent who asks for wage, signing bonus, agent fee, length,
   squad role and sometimes a release clause; offers are accepted, countered (patience runs out) or walked out on.
   Cheap release clauses get triggered by other clubs.

@@ -46,6 +46,72 @@ const POOLS = {
   },
 };
 
+// Nations without a league of their own, whose players come through foreign academies
+// (src/engine/academyEngine.js). Common names of each country, combined at random; the first
+// names of famous players from these countries are left out, so well-known pairs are unlikely.
+Object.assign(POOLS, {
+  Senegal: {
+    first: ['Abdoulaye', 'Alioune', 'Amadou', 'Assane', 'Babacar', 'Bamba', 'Boubacar', 'Cheikh', 'Demba', 'Djibril', 'El Hadji', 'Fallou', 'Habib', 'Ibrahima', 'Khadim', 'Lamine', 'Malick', 'Mamadou', 'Mbaye', 'Modou', 'Moussa', 'Ndiaga', 'Ousmane', 'Saliou', 'Serigne', 'Souleymane', 'Tidiane', 'Youssou', 'Aliou', 'Mansour'],
+    last: ['Ba', 'Badji', 'Camara', 'Ciss', 'Coly', 'Dabo', 'Dème', 'Diagne', 'Diallo', 'Diatta', 'Diédhiou', 'Dieng', 'Diop', 'Diouf', 'Fall', 'Faye', 'Gassama', 'Gaye', 'Guèye', 'Kane', 'Kouyaté', 'Lô', 'Mbengue', 'Mbodj', 'Ndao', 'Ndiaye', 'Ndour', 'Niang', 'Niasse', 'Sall', 'Samb', 'Sarr', 'Seck', 'Sène', 'Sow', 'Sy', 'Thiam', 'Touré', 'Wade', 'Tine'],
+  },
+  'Ivory Coast': {
+    first: ['Adama', 'Arsène', 'Brice', 'Cédric', 'Christian', 'Emmanuel', 'Fabrice', 'Franck', 'Hervé', 'Ibrahim', 'Jean-Marc', 'Junior', 'Koffi', 'Kouadio', 'Mamadou', 'Moïse', 'Ousmane', 'Patrick', 'Souleymane', 'Yannick', 'Yao', 'Yohan', 'Zié', 'Abou', 'Bakary', 'Daouda', 'Inza', 'Jonathan', 'Romaric', 'Serge'],
+    last: ['Aké', 'Ahoua', 'Bamba', 'Coulibaly', 'Diabaté', 'Doumbia', 'Fofana', 'Gnagnon', 'Koné', 'Konan', 'Kouakou', 'Kouamé', 'Kouassi', "N'Guessan", 'Ouattara', 'Sangaré', 'Soro', 'Tanoh', 'Touré', 'Traoré', 'Yao', 'Zahui', 'Zoro', 'Adjé', 'Bédi', 'Dagnogo', 'Gohi', 'Kipré', 'Lago', 'Méité', 'Oulaï', 'Yobouet', 'Zézé', 'Assalé', 'Brou', 'Dje', 'Ehui', 'Gnahoré', 'Kacou', 'Yapi'],
+  },
+  Cameroon: {
+    first: ['Alain', 'André', 'Arnaud', 'Benjamin', 'Brice', 'Christian', 'Clinton', 'Collins', 'Didier', 'Éric', 'Fabrice', 'Franck', 'Georges', 'Guy', 'Henri', 'Jacques', 'Jean-Pierre', 'Joël', 'Joseph', 'Landry', 'Marcel', 'Nicolas', 'Olivier', 'Patrice', 'Pierre', 'Raoul', 'Stéphane', 'Vincent', 'Yannick', 'Gaël'],
+    last: ['Abanda', 'Ambassa', 'Atangana', 'Bebey', 'Belinga', 'Biloa', 'Ebanda', 'Ekwalla', 'Elong', 'Essama', 'Essomba', 'Eyong', 'Fouda', 'Kana', 'Kotto', 'Mballa', 'Mbarga', 'Mbock', 'Messina', 'Ndzana', 'Ngono', 'Njoya', 'Nkodo', 'Nlend', 'Olinga', 'Omgba', 'Ondoua', 'Owona', 'Tchakounté', 'Tchoupo', 'Wandji', 'Yebga', 'Zambo', 'Ze', 'Zoa', 'Abessolo', 'Ateba', 'Bilong', 'Etoundi', 'Manga'],
+  },
+  Morocco: {
+    first: ['Adil', 'Amine', 'Anas', 'Ayoub', 'Bilal', 'Hamza', 'Hicham', 'Ilias', 'Imran', 'Ismail', 'Jawad', 'Khalid', 'Mehdi', 'Mohamed', 'Mounir', 'Nabil', 'Nordin', 'Omar', 'Othmane', 'Rachid', 'Reda', 'Saad', 'Selim', 'Soufiane', 'Tarik', 'Walid', 'Yassine', 'Youssef', 'Zakaria', 'Driss'],
+    last: ['Abdelhak', 'Alaoui', 'Bakkali', 'Belhaj', 'Benali', 'Benjelloun', 'Bennani', 'Berrada', 'Bouazza', 'Chakir', 'Chraibi', 'El Amrani', 'El Fassi', 'El Idrissi', 'El Khalfi', 'El Mansouri', 'Ennaji', 'Fikri', 'Hajji', 'Haddad', 'Idrissi', 'Jabri', 'Kabbaj', 'Kettani', 'Lahlou', 'Lamrani', 'Mansouri', 'Naciri', 'Ouazzani', 'Rahmouni', 'Saidi', 'Sebti', 'Tazi', 'Zaki', 'Ziani', 'Zouhri', 'Bennis', 'Filali', 'Guessous', 'Sqalli'],
+  },
+  Uruguay: {
+    first: ['Agustín', 'Bruno', 'Camilo', 'Diego', 'Facundo', 'Federico', 'Felipe', 'Gastón', 'Gonzalo', 'Guillermo', 'Ignacio', 'Joaquín', 'Jonathan', 'Juan Pablo', 'Leandro', 'Lucas', 'Maximiliano', 'Nicolás', 'Rodrigo', 'Santiago', 'Thiago', 'Valentín', 'Washington', 'Matías', 'Emiliano', 'Franco', 'Martín', 'Mauricio', 'Germán', 'Sebastián'],
+    last: ['Acosta', 'Antúnez', 'Barreiro', 'Bermúdez', 'Brum', 'Cabrera', 'Castelli', 'Correa', 'Curbelo', 'Echenique', 'Fajardo', 'Ferreira', 'Fonseca', 'Gaggero', 'Garcés', 'Godoy', 'Lemos', 'Lorenzo', 'Machado', 'Meneses', 'Olivera', 'Olmos', 'Pereyra', 'Piriz', 'Quiroga', 'Rocha', 'Saravia', 'Sosa', 'Techera', 'Umpiérrez', 'Varela', 'Viera', 'Zubía', 'Arocena', 'Borges', 'Cardozo', 'Dutra', 'Etcheverry', 'Larrañaga', 'Spinelli'],
+  },
+  Colombia: {
+    first: ['Alejandro', 'Andrés', 'Brayan', 'Camilo', 'Carlos', 'Cristian', 'Daniel', 'David', 'Duván', 'Edwin', 'Esteban', 'Fabián', 'Felipe', 'Harold', 'Hernán', 'Iván', 'Jaider', 'Jeison', 'Jhon', 'Johan', 'Jorge', 'Julián', 'Kevin', 'Mateo', 'Óscar', 'Sebastián', 'Stiven', 'Wilmar', 'Yerson', 'Juan Camilo'],
+    last: ['Arango', 'Ballesteros', 'Bedoya', 'Betancur', 'Cardona', 'Castaño', 'Correa', 'Cortés', 'Echeverri', 'Gaviria', 'Giraldo', 'Guzmán', 'Hurtado', 'Londoño', 'Loaiza', 'Mejía', 'Montoya', 'Mosquera', 'Muñoz', 'Palacio', 'Patiño', 'Restrepo', 'Rentería', 'Rivas', 'Salazar', 'Tabares', 'Uribe', 'Valencia', 'Vargas', 'Velásquez', 'Zuluaga', 'Agudelo', 'Benítez', 'Carmona', 'Gallego', 'Ocampo', 'Pineda', 'Quiceno', 'Rendón', 'Serna'],
+  },
+  Mexico: {
+    first: ['Alan', 'Alejandro', 'Alexis', 'Andrés', 'Ángel', 'Brian', 'César', 'Diego', 'Eduardo', 'Emilio', 'Erick', 'Fernando', 'Gerardo', 'Héctor', 'Iván', 'Jesús', 'Jorge', 'José Juan', 'Julián', 'Luis Ángel', 'Marco', 'Miguel', 'Omar', 'Raúl', 'Rodolfo', 'Santiago', 'Sebastián', 'Uriel', 'Víctor', 'Rogelio'],
+    last: ['Aguilar', 'Alvarado', 'Arellano', 'Ayala', 'Barragán', 'Cervantes', 'Chávez', 'Contreras', 'Cortés', 'Delgado', 'Escamilla', 'Espinoza', 'Fierro', 'Galindo', 'Gallardo', 'Garza', 'Guerrero', 'Ibarra', 'Medina', 'Montes', 'Navarro', 'Orozco', 'Padilla', 'Peralta', 'Quiñones', 'Ramírez', 'Rangel', 'Reyes', 'Salcedo', 'Sandoval', 'Solís', 'Tapia', 'Treviño', 'Valdez', 'Vega', 'Villalobos', 'Zamora', 'Zúñiga', 'Esquivel', 'Lozada'],
+  },
+  Portugal: {
+    first: ['Afonso', 'André', 'António', 'Bruno', 'Diogo', 'Duarte', 'Fábio', 'Filipe', 'Francisco', 'Gonçalo', 'Guilherme', 'Henrique', 'Hugo', 'João Pedro', 'Jorge', 'Leonardo', 'Lourenço', 'Luís', 'Martim', 'Miguel', 'Nuno', 'Paulo', 'Pedro', 'Rafael', 'Ricardo', 'Rodrigo', 'Rúben', 'Salvador', 'Simão', 'Tiago', 'Tomás', 'Vasco', 'Vitor'],
+    last: ['Almeida', 'Amaral', 'Antunes', 'Azevedo', 'Baptista', 'Barros', 'Borges', 'Brito', 'Cabral', 'Calado', 'Carneiro', 'Coelho', 'Cordeiro', 'Correia', 'Esteves', 'Faria', 'Figueiredo', 'Fontes', 'Freitas', 'Gaspar', 'Gouveia', 'Leal', 'Lobo', 'Loureiro', 'Magalhães', 'Matos', 'Medeiros', 'Moura', 'Nogueira', 'Pacheco', 'Pinheiro', 'Pires', 'Queirós', 'Rebelo', 'Sampaio', 'Seixas', 'Simões', 'Tavares', 'Teixeira', 'Valente'],
+  },
+  France: {
+    first: ['Adrien', 'Alexandre', 'Arthur', 'Aurélien', 'Baptiste', 'Bastien', 'Benjamin', 'Clément', 'Corentin', 'Damien', 'Enzo', 'Florian', 'Gaëtan', 'Hugo', 'Jordan', 'Julien', 'Lucas', 'Mathis', 'Maxime', 'Nathan', 'Noah', 'Quentin', 'Raphaël', 'Romain', 'Samuel', 'Théo', 'Thomas', 'Valentin', 'Yanis', 'Malik', 'Moussa', 'Ibrahim'],
+    last: ['Aubert', 'Barbier', 'Bertrand', 'Blanchard', 'Bonnet', 'Boucher', 'Bourgeois', 'Brun', 'Carpentier', 'Chevalier', 'Colin', 'Collet', 'Dumont', 'Durand', 'Fabre', 'Faure', 'Fleury', 'Fournier', 'Gauthier', 'Gilbert', 'Guérin', 'Lacroix', 'Lambert', 'Laurent', 'Lefebvre', 'Lemaire', 'Leroy', 'Marchand', 'Masson', 'Mercier', 'Meunier', 'Moreau', 'Noël', 'Perrin', 'Renard', 'Roussel', 'Vasseur', 'Camara', 'Diaby', 'Benyahia'],
+  },
+  Italy: {
+    first: ['Alessandro', 'Andrea', 'Antonio', 'Christian', 'Daniele', 'Davide', 'Edoardo', 'Emanuele', 'Fabio', 'Federico', 'Filippo', 'Francesco', 'Gabriele', 'Giacomo', 'Gianluca', 'Giorgio', 'Giovanni', 'Leonardo', 'Lorenzo', 'Luca', 'Manuel', 'Marco', 'Matteo', 'Mattia', 'Nicolò', 'Pietro', 'Riccardo', 'Simone', 'Stefano', 'Tommaso'],
+    last: ['Amato', 'Barbieri', 'Bellini', 'Benedetti', 'Bernardi', 'Cattaneo', 'Colombo', 'Costa', "D'Angelo", 'De Luca', 'Esposito', 'Fabbri', 'Ferrara', 'Fontana', 'Gallo', 'Gentile', 'Greco', 'Leone', 'Lombardi', 'Longo', 'Marchetti', 'Mariani', 'Martini', 'Monti', 'Moretti', 'Negri', 'Orlando', 'Palumbo', 'Parisi', 'Rinaldi', 'Rizzo', 'Sala', 'Santoro', 'Serra', 'Testa', 'Valentini', 'Vitale', 'Caruso', 'Ferri', 'Guidi'],
+  },
+  Netherlands: {
+    first: ['Bart', 'Bas', 'Daan', 'Dirk', 'Finn', 'Floris', 'Gijs', 'Jasper', 'Jelle', 'Joep', 'Joost', 'Lars', 'Luuk', 'Maarten', 'Mats', 'Milan', 'Niels', 'Noah', 'Pim', 'Rick', 'Roel', 'Ruben', 'Sem', 'Stijn', 'Thijs', 'Tim', 'Youri', 'Jesper', 'Teun', 'Wessel'],
+    last: ['Bakker', 'Bosman', 'Brouwer', 'De Bruin', 'De Graaf', 'De Haan', 'De Wit', 'Dekker', 'Dijkstra', 'Hendriks', 'Hoekstra', 'Jansen', 'Kok', 'Koster', 'Kuiper', 'Meijer', 'Mulder', 'Peters', 'Postma', 'Prins', 'Schouten', 'Van Beek', 'Van den Berg', 'Van Dam', 'Van der Meer', 'Van Leeuwen', 'Verhoeven', 'Visser', 'Vos', 'Willems', 'Zwart', 'Brands', 'Hofman', 'Timmer', 'Kramer', 'Nijland', 'Smeets', 'Van Rijn', 'Wolters', 'Bosch'],
+  },
+  Norway: {
+    first: ['Anders', 'Andreas', 'Aksel', 'Bendik', 'Birk', 'Eirik', 'Eskil', 'Even', 'Fredrik', 'Henrik', 'Håkon', 'Isak', 'Jakob', 'Jonas', 'Kristian', 'Lars', 'Magnus', 'Markus', 'Mathias', 'Morten', 'Ola', 'Ole', 'Sander', 'Sindre', 'Sondre', 'Stian', 'Sverre', 'Tobias', 'Vegard', 'Vetle'],
+    last: ['Aasen', 'Andersen', 'Bakke', 'Berg', 'Brekke', 'Dahl', 'Eide', 'Ellingsen', 'Fjeld', 'Haugen', 'Hagen', 'Halvorsen', 'Hansen', 'Hovland', 'Jacobsen', 'Johansen', 'Karlsen', 'Kristiansen', 'Larsen', 'Lie', 'Lund', 'Moe', 'Myhre', 'Nilsen', 'Nygård', 'Olsen', 'Pedersen', 'Rønning', 'Sandvik', 'Solberg', 'Strand', 'Sæther', 'Tveit', 'Vik', 'Aune', 'Sunde', 'Bjørnstad', 'Grønvold', 'Lien', 'Opsahl'],
+  },
+  Denmark: {
+    first: ['Andreas', 'Anders', 'Asger', 'Bertram', 'Casper', 'Christoffer', 'Emil', 'Frederik', 'Gustav', 'Jannik', 'Jesper', 'Jonas', 'Kasper', 'Lasse', 'Magnus', 'Malthe', 'Mikkel', 'Mads', 'Nikolaj', 'Oliver', 'Rasmus', 'Simon', 'Søren', 'Thomas', 'Tobias', 'Victor', 'William', 'Jeppe', 'Morten', 'Noah'],
+    last: ['Andersen', 'Bach', 'Bang', 'Bertelsen', 'Dahl', 'Frandsen', 'Friis', 'Hansen', 'Holm', 'Hougaard', 'Jakobsen', 'Juul', 'Kristensen', 'Larsen', 'Laursen', 'Lund', 'Madsen', 'Møller', 'Mortensen', 'Nielsen', 'Nørgaard', 'Olesen', 'Poulsen', 'Rasmussen', 'Schmidt', 'Sørensen', 'Thomsen', 'Pedersen', 'Lauridsen', 'Kofoed', 'Krogh', 'Bjerre', 'Dalsgaard', 'Holst', 'Iversen', 'Mikkelsen', 'Overgaard', 'Søgaard', 'Toft', 'Vinther'],
+  },
+  Sweden: {
+    first: ['Albin', 'Alexander', 'Anton', 'Axel', 'Carl', 'David', 'Elias', 'Emil', 'Erik', 'Filip', 'Hampus', 'Joel', 'Johan', 'Jonathan', 'Kalle', 'Linus', 'Ludvig', 'Melker', 'Nils', 'Oscar', 'Pontus', 'Rasmus', 'Samuel', 'Simon', 'Viktor', 'Wilhelm', 'Edvin', 'Isac', 'Leo', 'Theo'],
+    last: ['Andersson', 'Berglund', 'Bergström', 'Björk', 'Dahlberg', 'Ekström', 'Eriksson', 'Gustafsson', 'Hedlund', 'Holmberg', 'Hägglund', 'Isaksson', 'Jakobsson', 'Johansson', 'Lindberg', 'Lindgren', 'Lindqvist', 'Lundgren', 'Magnusson', 'Nilsson', 'Nordin', 'Nyström', 'Olsson', 'Persson', 'Sandberg', 'Sjöberg', 'Ström', 'Sundberg', 'Svensson', 'Wallin', 'Wikström', 'Åberg', 'Öberg', 'Blomqvist', 'Engström', 'Falk', 'Hellström', 'Lindholm', 'Norberg', 'Sundqvist'],
+  },
+  'South Korea': {
+    first: ['Byung-ho', 'Chang-min', 'Dae-sung', 'Dong-hyun', 'Hyun-woo', 'Ji-hoon', 'Jin-woo', 'Jun-ho', 'Jung-min', 'Kyung-won', 'Min-jun', 'Min-ho', 'Sang-woo', 'Seung-ho', 'Seung-woo', 'Si-woo', 'Sung-min', 'Tae-yang', 'Woo-jin', 'Ye-jun', 'Yong-jae', 'Yu-jin', 'Do-yun', 'Ha-jun', 'Hyun-jun', 'Jae-won', 'Ji-ho', 'Joon-young', 'Seo-jun', 'Tae-hoon'],
+    last: ['Ahn', 'Bae', 'Baek', 'Cha', 'Chae', 'Cho', 'Choi', 'Chung', 'Gong', 'Ha', 'Han', 'Heo', 'Hong', 'Hwang', 'Im', 'Jang', 'Jeon', 'Jeong', 'Jin', 'Joo', 'Kang', 'Kim', 'Ko', 'Kwon', 'Lee', 'Lim', 'Moon', 'Na', 'Nam', 'Noh', 'Oh', 'Park', 'Ryu', 'Seo', 'Shin', 'Song', 'Um', 'Woo', 'Yang', 'Yoon'],
+  },
+});
+
 // Used for a nation that has no pool of its own.
 const FALLBACK = {
   first: [...POOLS.England.first.slice(0, 12), ...POOLS.Spain.first.slice(0, 12), ...POOLS.Nigeria.first.slice(0, 12), ...POOLS.Japan.first.slice(0, 12)],

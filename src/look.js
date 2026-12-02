@@ -28,6 +28,22 @@ const NATION = {
   England: { skin: [4, 3, 2, 1, 1, 1, 2, 1], hairCol: [2, 3, 3, 2, 2, 2], hair: [4, 3, 1, 2, 3, 1, 1, 2, 3, 1] },
   USA: { skin: [3, 3, 2, 2, 2, 2, 2, 1], hairCol: [3, 3, 3, 2, 2, 1], hair: [4, 3, 1, 2, 3, 1, 1, 2, 3, 1] },
   Australia: { skin: [4, 4, 2, 2, 1, 1, 1, 0], hairCol: [1, 3, 3, 3, 3, 2], hair: [4, 3, 0, 2, 3, 2, 1, 1, 3, 0] },
+  // Nations reached through foreign academies (src/engine/academyEngine.js).
+  Senegal: { skin: [0, 0, 0, 0, 0, 2, 4, 4], hairCol: [9, 1, 0, 0, 0, 0], hair: [3, 5, 3, 1, 0, 0, 1, 2, 4, 3] },
+  'Ivory Coast': { skin: [0, 0, 0, 0, 1, 3, 4, 3], hairCol: [9, 1, 0, 0, 0, 0], hair: [3, 5, 4, 1, 0, 0, 1, 1, 4, 3] },
+  Cameroon: { skin: [0, 0, 0, 0, 1, 3, 4, 3], hairCol: [9, 1, 0, 0, 0, 0], hair: [3, 5, 4, 1, 0, 0, 1, 2, 4, 3] },
+  Morocco: { skin: [1, 3, 4, 3, 1, 0, 0, 0], hairCol: [7, 3, 1, 0, 0, 0], hair: [4, 3, 0, 3, 3, 1, 1, 1, 4, 0] },
+  Uruguay: { skin: [2, 3, 4, 2, 1, 1, 0, 0], hairCol: [4, 4, 2, 1, 1, 0], hair: [3, 2, 0, 2, 3, 3, 1, 1, 2, 0] },
+  Colombia: { skin: [1, 2, 4, 3, 2, 2, 1, 1], hairCol: [6, 3, 1, 0, 0, 0], hair: [3, 3, 2, 3, 2, 2, 1, 1, 3, 1] },
+  Mexico: { skin: [1, 2, 4, 4, 2, 1, 0, 0], hairCol: [7, 3, 1, 0, 0, 0], hair: [4, 3, 0, 2, 3, 1, 1, 1, 3, 0], h: -2 },
+  Portugal: { skin: [2, 4, 4, 2, 1, 1, 1, 0], hairCol: [5, 4, 2, 1, 0, 0], hair: [3, 2, 0, 2, 4, 2, 1, 1, 3, 0] },
+  France: { skin: [3, 3, 2, 1, 1, 2, 2, 2], hairCol: [3, 3, 2, 2, 1, 1], hair: [4, 3, 2, 2, 3, 1, 1, 2, 3, 1] },
+  Italy: { skin: [2, 4, 4, 2, 1, 0, 0, 0], hairCol: [4, 4, 2, 1, 1, 0], hair: [3, 2, 0, 2, 4, 2, 1, 1, 3, 0] },
+  Netherlands: { skin: [4, 3, 2, 1, 1, 1, 1, 1], hairCol: [1, 2, 3, 3, 3, 1], hair: [4, 3, 1, 1, 4, 1, 1, 2, 3, 1], h: 3 },
+  Norway: { skin: [6, 4, 1, 1, 0, 0, 0, 0], hairCol: [0, 1, 3, 4, 5, 1], hair: [4, 3, 0, 1, 4, 2, 1, 2, 3, 0], h: 2 },
+  Denmark: { skin: [6, 4, 1, 1, 0, 0, 1, 0], hairCol: [0, 2, 3, 4, 4, 1], hair: [4, 3, 0, 1, 4, 2, 1, 2, 3, 0], h: 2 },
+  Sweden: { skin: [5, 4, 1, 1, 0, 1, 1, 0], hairCol: [0, 2, 3, 4, 5, 1], hair: [4, 3, 0, 1, 4, 2, 1, 2, 3, 0], h: 2 },
+  'South Korea': { skin: [3, 4, 2, 1, 0, 0, 0, 0], hairCol: [8, 2, 1, 0, 0, 0], hair: [4, 2, 0, 1, 4, 2, 1, 0, 2, 0], h: -1 },
 };
 const DEFAULT = { skin: [2, 2, 2, 2, 2, 2, 2, 1], hairCol: [4, 3, 2, 1, 1, 1], hair: [3, 3, 1, 2, 3, 1, 1, 1, 3, 1] };
 const BASE_HEIGHT = { GK: 189, CB: 187, CDM: 182, CM: 179, CAM: 176, LB: 177, RB: 177, LW: 174, RW: 174, ST: 183, CF: 179 };
@@ -63,8 +79,12 @@ function makeLook(id, nation, position) {
 }
 
 // What the UI draws: the stored look with his age applied.
+// A teenager has not reached his full height yet (his look stores the height he will reach).
+function heightAt(cm, age) { return Math.round(cm * (age >= 19 ? 1 : age >= 18 ? 0.995 : age >= 17 ? 0.985 : age >= 16 ? 0.97 : age >= 15 ? 0.95 : 0.92)); }
+
 function describe(v, age = 25) {
   const o = unpack(v);
+  o.heightCm = heightAt(o.heightCm, age);
   o.hairStyle = HAIR[o.hair] || 'crop';
   o.beardStyle = age < 19 ? 'none' : age < 22 && o.beard === 3 ? 'stubble' : BEARD[o.beard] || 'none';
   o.grey = age >= 36 ? 0.55 : age >= 33 ? 0.3 : age >= 31 ? 0.12 : 0;
@@ -74,4 +94,4 @@ function describe(v, age = 25) {
   return o;
 }
 
-module.exports = { makeLook, pack, unpack, describe, HAIR, BEARD, HAIR_COLS };
+module.exports = { makeLook, pack, unpack, describe, heightAt, HAIR, BEARD, HAIR_COLS };

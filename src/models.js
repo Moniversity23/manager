@@ -4,7 +4,7 @@
 // Loading uses fromData(), which does NOT run the constructor, so a load never consumes
 // random numbers or ids.
 
-const { clamp, POS_ALL, ATTR_KEYS, positionAbility, wageFor } = require('./utils');
+const { clamp, POS_ALL, ATTR_KEYS, positionAbility, wageFor, hashString } = require('./utils');
 
 const PERSONALITY = ['Professional', 'Ambitious', 'Lazy', 'Leader', 'Temperamental', 'Balanced', 'Determined', 'Model Pro'];
 
@@ -34,16 +34,28 @@ const YOUTH_CAPS = { ovr: 55, attr: 75, wonderkidOvr: 60, wonderkidAttr: 82 };
 
 // Fields only some players/clubs have (dressing room, agents, scouting): saved only when set, so
 // 14,000 players do not carry empty keys and a save/load round trip stays identical.
-const PLAYER_OPTIONAL = ['releaseClause', 'promise', 'playLog', 'unhappy', 'unhappyWeeks', 'talkWeek', 'talksBlockedUntil', 'seasonStartAbility', 'ratings', 'career', 'moves', 'honours', 'look', 'studioProfile'];
+const PLAYER_OPTIONAL = ['releaseClause', 'promise', 'playLog', 'unhappy', 'unhappyWeeks', 'talkWeek', 'talksBlockedUntil', 'seasonStartAbility', 'ratings', 'career', 'moves', 'honours', 'look', 'studioProfile', 'origin', 'traits', 'relations', 'requests', 'legend', 'devLog', 'injuryLog'];
 // instructions and playerInstructions: the manager's team and player instructions (before 2026-11-27 they
 // were not saved, so they went back to normal whenever a career was reloaded).
-const CLUB_OPTIONAL = ['captainId', 'unbeatenRun', 'sackedSeason', 'managerName', 'kits', 'instructions', 'playerInstructions'];
+const CLUB_OPTIONAL = ['captainId', 'unbeatenRun', 'sackedSeason', 'managerName', 'kits', 'instructions', 'playerInstructions', 'academies', 'academyArchive', 'boardroom', 'supporters', 'rivals', 'business', 'affiliates', 'records', 'legends', 'aiManager', 'womensTeam'];
 function withOptional(obj, out, keys) {
   for (let i = 0; i < keys.length; i++) {
     const v = obj[keys[i]];
     if (v !== undefined && v !== null && !(Array.isArray(v) && !v.length)) out[keys[i]] = v;
   }
   return out;
+}
+
+// Preferred foot and date of birth: fixed per player (from his id), so they never change and old
+// saves need nothing new. More left-footers play on the left.
+function preferredFoot(p) {
+  const h = hashString(`foot:${p.id}`) % 100, left = /^(LB|LW)$/.test(p.position) ? 55 : 22;
+  return h < left ? 'Left' : h < left + 4 ? 'Both' : 'Right';
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function birthDate(p) {
+  const h = hashString(`born:${p.id}`), m = h % 12, d = 1 + ((h >>> 8) % 28);
+  return `${d} ${MONTHS[m]}`;
 }
 
 function emptySeasonStats() { return { apps: 0, subApps: 0, minutes: 0, goals: 0, assists: 0, yellows: 0, reds: 0 }; }
@@ -161,6 +173,7 @@ class Player {
       apps: this.history.appearances, subApps: this.history.subApps || 0,
       goals: this.history.goals, assists: this.history.assists, trophies: this.history.trophies,
       studioProfile: this.studioProfile || null,
+      foot: preferredFoot(this), heightCm: LOOK.heightAt(LOOK.unpack(this.look ?? 0).heightCm, this.age), born: birthDate(this), origin: this.origin || null,
     };
   }
 }
@@ -253,4 +266,4 @@ class Club {
   active() { return this.squad.filter(p => !p.retired); }
 }
 
-module.exports = { Player, Club, PERSONALITY, YOUTH_CAPS, applyYouthCaps, emptySeasonStats };
+module.exports = { Player, Club, PERSONALITY, YOUTH_CAPS, applyYouthCaps, emptySeasonStats, preferredFoot, birthDate };

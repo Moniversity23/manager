@@ -263,6 +263,14 @@ function createApi({ store, stateHash, randomSeed, log = console, now = () => ne
   route('POST', '/api/list-player', action(b => world.toggleListed(b.playerId)), { world: true });
   route('POST', '/api/upgrade', action(b => world.upgradeFacility(b.facility)), { world: true });
   route('POST', '/api/promote-youth', action(b => world.promoteYouthPlayer(b.playerId)), { world: true });
+  // Foreign academies (src/engine/academyEngine.js)
+  route('POST', '/api/academy/establish', action(b => world.establishAcademy(b.country)), { world: true });
+  route('POST', '/api/academy/upgrade', action(b => world.upgradeAcademy(b.academyId)), { world: true });
+  route('POST', '/api/academy/budget', action(b => world.setAcademyBudget(b.academyId, b.budget)), { world: true });
+  route('POST', '/api/academy/close', action(b => world.closeAcademy(b.academyId)), { world: true });
+  route('POST', '/api/academy/sign', action(b => world.signProspect(b.academyId, b.playerId)), { world: true });
+  route('POST', '/api/academy/reject', action(b => world.rejectProspect(b.academyId, b.playerId)), { world: true });
+  route('POST', '/api/academy/monitor', action(b => world.monitorProspect(b.academyId, b.playerId)), { world: true });
   route('POST', '/api/scout', action(b => world.scoutRegion(b.region)), { world: true });
   route('POST', '/api/renew-contract', async (m, b, q) => {
     if (b.dryRun) return world.renewalTerms(b.playerId, b.years);

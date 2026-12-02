@@ -841,6 +841,69 @@ screenshots, each labelled, with an index). The other documents were updated too
     the half-time board.
   * Not tested on a real phone.
 
+## Foreign academies, portraits on every screen, and the event log (2026-12-03)
+
+* **What already existed (checked before building):**
+  * **Identity:** every player has a permanent identity. That covers his id, a packed look (`src/look.js`) and a face seed, plus optional Player Studio data merged by `mergeForRenderer`.
+  * **Faces:** they vary in shape, jaw, chin, cheekbones, brow, nose width, length and hump, lips, mouth, eye size and spacing, ears, heritage, muscle, weight and age (`athleteRecipe`).
+  * **Portraits:** these were already rendered from each player's own 3D athlete (`renderPortrait`). They were cached in IndexedDB and drawn while the browser was idle. A drawn SVG portrait was the fallback.
+  * **Youth:** a youth academy with seasonal intake already existed, along with region scouting and wonderkids.
+* **Feature A — portraits:**
+  * **The render** (`public/match3d.js`):
+    * A studio headshot: tighter framing with his head filling the picture, and the camera nearer the front.
+    * A warm key light, a soft fill and a strong rim light.
+    * A lit studio backdrop with a touch of his club colours, or a light headshot backdrop (Settings → Portrait style).
+    * Softer skin with a sheen at the edges, and eye whites that are no longer paper-white.
+    * Rendered at twice the size and scaled down, for smooth hair and edges. Portraits are now 256 px (were 224).
+  * **One render at a time:** portraits share one stage. A render requested while another is drawing now waits for it. Before, two figures could end up in one picture.
+  * **Lazy loading and caching** (`public/portraits.js`, cache version `p2`):
+    * Only portraits in view, or just below it, are queued, so long lists render as they are scrolled.
+    * The manager's squad is prepared in the background after a career opens.
+    * The portrait style is part of the cache key.
+  * **Where portraits appear now:**
+    * Added to the transfer market and free agents, scouting assignments and reports, and region-scouting results.
+    * Added to the youth squad, foreign-academy prospects and the prospect evaluation window.
+    * Squad, Lineup, profiles and the pickers already had them.
+  * **Identity details** (derived from the id, so old saves need nothing): preferred foot, with more left-footers on the left, and a birthday.
+  * **Height:** a teenager now shows the height he has reached so far, not the adult height in his look.
+* **Feature B — foreign academies** (`src/engine/academyEngine.js`, Team → Academy):
+  * **Countries:** up to three academies per club, in 25 countries, never the club's own.
+    * Each country has its own city, costs, number of prospects, scouting conditions and football culture.
+    * A country never changes how good players can become. A test checks that average potential is the same within 3 points across four countries.
+  * **Levels:** five, from Basic to World class. Each level has an upgrade cost, a building time (3–9 weeks), running costs, an intake rate, a quality boost, a chance of exceptional prospects, how much the scouts know, and capacity.
+  * **Development budget:** Tight, Standard or Generous. It changes the costs, how many boys are found, how fast they grow and how much the staff know.
+  * **Weekly intake:**
+    * Prospects are real player records, each with a permanent id, name, nationality, look, attributes, potential and personality.
+    * They wait with the academy until the manager decides. While they wait they grow a little.
+    * Unanswered boys sign for local clubs after 10 weeks. Monitored ones stay for 30 weeks, and watching them narrows the ranges.
+  * **Evaluation:** the prospect window shows ability and potential as ranges, approximate attributes, foot, height, personality and the staff's verdict.
+  * **Decisions:**
+    * Sign on a three-year youth contract (fee and wage), monitor, or let go.
+    * Signed players join the youth squad with their academy origin. From then on they are ordinary players: they develop, debut, sign contracts, and can be loaned, sold or released.
+  * **Money:** establishing, upgrading, closing (a fifth of the investment back) and signing are posted once each. The running costs (facilities, coaching, recruitment) are posted once a week, guarded by the week last paid.
+  * **Reports:** for the season and each past season: intake, average potential, signed, promoted, debuts, sold, revenue, spent and reputation. They also list the graduates at the club.
+  * **AI clubs:** rich first- and second-division clubs open and upgrade academies. Their academies send boys straight to their youth squads at season end, and new academies make the news.
+  * **New nationalities:** 15 nationalities came with the academies. Each has its own name pool, appearance weights and regional style.
+* **Feature C — one identity:** academy players are made by the same `Player` constructor and the same look rule as everyone else. Their portraits and 3D figures come from that look. When a boy signs, he is registered in the one player database (`world.players`).
+* **Event log** (`src/engine/events.js`):
+  * Systems announce what happened once: `PlayerSold`, `PlayerSigned`, `PlayerPromoted`, `PlayerDebut`, `AcademyEstablished`, `AcademyUpgraded`, `AcademyIntakeGenerated`, `AcademyPlayerSigned` and more.
+  * Listeners keep their own records; for example, academy sales and revenue come from `PlayerSold`.
+  * The last 300 events are saved. The busy AI-to-AI transfer market is heard by listeners but not logged.
+* **Save format v12:**
+  * New optional fields: club `academies` and `academyArchive`; player `origin`; world `eventLog`.
+  * The v11 → v12 step changes nothing that exists and adds a note to the inbox.
+  * New ids are kept above any prospect waiting at an academy.
+* **Commentary:** the recorded commentator calls the new surnames. 1,051 surnames are now recorded, calm and called out, with the same voice and tooling (`tools/commentary`).
+* **External assets:** none added. The flags are simplified shapes drawn in code, and the name pools and texts are the game's own.
+* **Tests:** `test/academy.test.js`, 14 tests. They cover:
+  * establishment limits and costs;
+  * running costs charged exactly once a week;
+  * prospects: nationality, ids, ranges and looks;
+  * potential limits, and potential not depending on nationality;
+  * signing, monitoring, rejecting and expiry;
+  * five levels with building time, budgets and closing;
+  * save and load, whole seasons with AI networks, and the v11 migration.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.
