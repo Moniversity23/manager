@@ -136,6 +136,8 @@
     const r = R.recent[kind] || (R.recent[kind] = []);
     let id, n = 0;
     do { id = bank[Math.floor(Math.random() * bank.length)]; n++; } while (r.includes(id) && n < 12);
+    // Never the same line twice running: when chance keeps landing on recent lines, take a fresh one.
+    if (r.includes(id)) { const fresh = bank.filter(x => !r.includes(x)); if (fresh.length) id = fresh[Math.floor(Math.random() * fresh.length)]; else if (bank.length > 1 && id === r[r.length - 1]) id = bank.find(x => x !== id); }
     r.push(id); if (r.length > Math.max(1, bank.length - 2)) r.shift();
     return id;
   }
