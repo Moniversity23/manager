@@ -9,6 +9,7 @@
 const { clamp, hashString, ATTR_KEYS } = require('../utils');
 const { staffRating } = require('./staffEngine');
 const { post } = require('./financeEngine');
+const BFX = require('./businessEffects');
 
 const SCOUT_FEE = [12_000, 8_000, 5_000, 3_000];
 
@@ -22,6 +23,8 @@ function baseKnowledge(world, p, me = world.club()) {
   }
   k += Math.min(15, (p.history.caps || 0) * 1.5);
   k += staffRating(me, 'scout') * 0.8;
+  k += BFX.scoutBonus(me);                                           // the scouting network
+  if (me.affiliates && p.clubId != null && me.affiliates.some(a => a.clubId === p.clubId)) k += 35;   // an affiliate club's players
   return clamp(Math.round(k), 0, 100);
 }
 
@@ -74,7 +77,7 @@ function fogRow(world, p, row, me) {
   return out;
 }
 
-function slots(club) { return 2 + Math.floor(staffRating(club, 'scout') / 6); }
+function slots(club) { return 2 + Math.floor(staffRating(club, 'scout') / 6) + (club.boardroom && club.boardroom.scoutBonus ? 1 : 0); }
 
 function assign(world, p) {
   const me = world.club();

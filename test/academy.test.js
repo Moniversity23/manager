@@ -253,7 +253,7 @@ describe('foreign academies', () => {
     const ai = w.clubs.filter(x => x.id !== c.id && (x.academies || []).length);
     for (const x of ai) for (const ac of x.academies) expect(ac.country).not.toBe(x.country);
     const aiGrads = [...w.players.values()].filter(p => p.origin && p.origin.kind === 'academy' && p.clubId !== c.id);
-    for (const p of aiGrads) expect(w.clubById(p.clubId)).toBeTruthy();
+    for (const p of aiGrads) if (p.clubId != null) expect(w.clubById(p.clubId)).toBeTruthy();   // released ones are free agents
   });
 
   it('migrates a version 11 save: nothing lost, academies empty, a note in the inbox', () => {
@@ -265,5 +265,31 @@ describe('foreign academies', () => {
     expect(w2.club().academies || []).toHaveLength(0);
     expect(w2.inbox.some(m => /foreign academies/.test(m.text))).toBe(true);
     expect(w2.snapshot().academyNetwork.owned).toBe(0);
+  });
+});
+
+describe('portrait identity and caching (public/portraits.js)', () => {
+  const vm = require('vm');
+  const fs = require('fs');
+  const path = require('path');
+  const load = (style = 'studio') => {
+    const win = { portraitStyle: () => style };
+    const ctx = { window: win, document: undefined, indexedDB: undefined, URL, console, setTimeout, requestAnimationFrame: undefined };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'portraits.js'), 'utf8'), ctx);
+    return win.GafferPortraits;
+  };
+  it('the same player in the same kit always has the same cached portrait; a new look or style makes a new one', () => {
+    const w = fresh(91), c = w.club(), p = c.squad[0];
+    const look = mergeForRenderer(p), kit = { shirt: '#c62828', second: '#ffffff' };
+    const a = load(), b = load();
+    expect(a.keyFor(look, kit, false)).toBe(b.keyFor(look, kit, false));                 // stable across sessions
+    expect(a.keyFor(look, kit, false)).toMatch(/^p2-/);
+    expect(load('light').keyFor(look, kit, false)).not.toBe(a.keyFor(look, kit, false));  // the style is part of it
+    const other = mergeForRenderer(c.squad[1]);
+    expect(a.keyFor(other, kit, false)).not.toBe(a.keyFor(look, kit, false));
+    // After a save and load the player's look — and so his portrait — is the same.
+    const w2 = GameWorld.fromSave(JSON.parse(JSON.stringify(w.toSave())));
+    expect(a.keyFor(mergeForRenderer(w2.players.get(p.id)), kit, false)).toBe(a.keyFor(look, kit, false));
   });
 });

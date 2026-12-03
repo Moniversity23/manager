@@ -904,6 +904,132 @@ screenshots, each labelled, with an index). The other documents were updated too
   * five levels with building time, budgets and closing;
   * save and load, whole seasons with AI networks, and the v11 migration.
 
+## The living football universe: boardroom, fans and rivals, relationships, business, AI managers, legends (2026-12-03)
+
+The master prompt asked for many systems, and several already existed. This section lists what was there and what was built; nothing that worked was replaced.
+
+**Already in the game (checked, kept):**
+* Leagues, cups, continental competitions, the Nations League and the World Nations Cup.
+* Agents and negotiations, release clauses, bidding wars and loans in and out.
+* The scouting fog, the AI market, AI boards that sack their managers, and sponsorship.
+* Facilities, the debt rule and the season budget.
+* The dressing room (morale, roles, promises, talks, transfer requests, the captain), development with potential shifts, ageing and retirement.
+* The history archive (every season, career, move and honour), club histories, records and achievements.
+* Weekly and season challenges, jobs and the job centre, coaching licences, the national-team job and a second club.
+
+**What was built** (each one with real effects, money through the ledger, saved, and tested):
+* **Boardroom** (`src/engine/boardroomEngine.js`, Club → Boardroom):
+  * **Members:** chairman, owner, sporting director, financial director and supporters' representative. Each has a style and a satisfaction score.
+  * **Objectives:** two a season on top of the league target, chosen from what the members care about: a positive balance, a profit, the wage bill, academy minutes, attacking football, standing, a signing or a settled dressing room. They are judged at season end and move confidence and the members.
+  * **Requests:**
+    * Transfer funds: the owner's money, posted as "Owner investment".
+    * Half of a stadium or facility project.
+    * Scouting money with an extra scout for the season.
+    * A lower league target, at a cost in confidence.
+    * Discussing the objectives, which reveals each member's priorities.
+    * One challenge of a refusal, decided by a fixed draw.
+  * **Ownership:** rare takeovers with investment that give a fresh start rather than a sacking, financial restructuring of clubs two seasons in debt (with frozen investment), and resignations of members who have lost patience.
+* **Supporters and rivals** (`src/engine/supportersEngine.js`, Club → Supporters):
+  * **Culture:** every club has one of six fan cultures, which weighs eight factors: results, ambition, style, transfers, youth, ticket prices, loyalty and rivalry.
+  * **Mood:** fan satisfaction is followed weekly and moves the existing fan mood, and with it gates, merchandise and the sponsor.
+  * **Reactions:** protests (the board loses confidence), criticism of the board, celebrations and banners.
+  * **Rivals:** two local rivals from the start, replaced if one is voted out. New rivalries come from finals, play-offs, title races and transfers.
+  * **Derbies:** recorded with head-to-head, and a home derby brings a bigger gate.
+* **Relationships and players' requests** (`src/engine/relationsEngine.js`, in the Dressing Room):
+  * **Traits:** two or three fixed traits per player, from the master prompt's list.
+  * **Links:** friendships, rivalries for a place and mentorships, which add up to a squad unity score.
+  * **Requests:** a star wants minutes, a youngster asks for a loan, a player wants a new contract, the captain questions tactics, a veteran offers to mentor, a professional asks for better facilities, an ambitious player wants a bigger club, or a friend is upset after a sale.
+  * **Answers:** every answer has a consequence: morale, promises, chemistry, a loan or contract window, a transfer request, or a promised upgrade checked twelve weeks later.
+  * **Mentors:** a mentor adds 6% to a youngster's development.
+* **Business and infrastructure** (`src/engine/businessEngine.js`, Club → Business):
+  * **Investments,** three levels each, with building costs and weekly running costs. Each has its effect in the engine that owns it:
+    * sports science: fewer training injuries and faster recovery;
+    * scouting network: more knowledge of every player;
+    * megastore: more merchandise income;
+    * club TV: its own income, which can lose money at small clubs;
+    * commercial headquarters: a better sponsor value;
+    * hospitality: bigger gates.
+  * **Naming rights:** weekly income for a term. The fans dislike it.
+  * **Affiliate clubs** (up to two): a yearly fee; your scouts know their players well (+35); they always take your players on loan and pay all the wages; their best youngster is shown to you each summer.
+  * **Women's team:** her own named squad with contracts, a 14-round league against seven other clubs' women's teams, wages and income, prize money, development, ageing, departures and signings, three levels, and a history of finishes.
+* **AI managers** (`src/engine/managersEngine.js`):
+  * Every AI club's manager is now a person, with nationality, age, ability, reputation, a preferred formation and tactic, a career and a record.
+  * Sacked managers join a pool. Clubs appoint the best they can attract (never the man they sacked), and he brings his formation and tactic.
+  * Reputations follow results against what the squad promised. Overperformers are poached by bigger clubs, which makes the news.
+  * Managers age and retire. Notable retired players sometimes start coaching.
+* **Legacy** (`src/engine/legacyEngine.js`):
+  * **Hall of Legends:** players are inducted for 260 appearances, 100 goals, four major trophies in 160 games, a Golden Ball won at the club, or 200 games as an academy graduate (at most three a season per club). They are kept with their portraits after retiring or moving.
+  * **Club museum** (World → Club museum): a trophy cabinet; all-time scorers, appearances, assists, longest-serving players and academy graduates; record fees; captains; best and worst finishes; richest and poorest seasons; famous matches; historic squads by season.
+  * **Career stage:** building → contender → dynasty → legacy, with four goals for the current stage (Career).
+  * **Ten new achievements:** Homegrown Revolution, Financial Masterclass, Fallen Giant, Youth Factory, Continental Dynasty, One-Club Legend, Global Expansion, The Treble, National Glory and Legend Maker.
+* **Transfer centre** (Transfers → Transfer centre): your negotiations, rumours (from rich clubs' needs, and from listed or unhappy players elsewhere), your deals, loans, the big deals around the world (from the event log), expiring contracts, and the season's spending and income from the ledger.
+* **The player profile:**
+  * New facts: nation with flag, birth date, height, foot, potential and contract.
+  * Traits, academy origin and mentor.
+  * **Individual training plan:** the club plan, technical, physical, tactical, mental, or his position's key skills.
+  * A development chart (ability at each season's end), injury history, his career season by season, and his club history.
+* **Market value** now also counts the injury record and standing (caps, awards).
+* **Loan-to-buy:** a loan can include an option to buy. The loan fee is 15% higher, and the purchase fee (about his value) is agreed at the start. The option can be exercised any time during the loan; it is paid once and recorded as a transfer, and it lapses when the loan ends.
+* **Scout recommendations** (in the transfer centre):
+  * They list only players your staff know well enough (knowledge 40 or more), so a better chief scout, the scouting network or an affiliate club produces more.
+  * Seven kinds: undervalued (a seller in debt), young prospects, expiring contracts, unsettled or listed players, loan chances (young players hardly used at bigger clubs), free agents, and players better than your weakest position.
+* **Player conversations:** besides praise, demands, promises and persuading him to stay, you can now:
+  * criticise: it lifts the tough characters, hurts after a good game, and angers the temperamental;
+  * encourage young players: the youngest gain most;
+  * clear the air with an unhappy player: it works while he will still listen.
+* **Players refusing a move:**
+  * A loyal player, or one with four seasons at his club, will not join that club's rivals.
+  * An ambitious star will not drop to a club far below his own.
+  * The reason is fixed and shown before talks start.
+* **Football technology** (performance analysis), a seventh investment: +3% development for every player per level, shown among the player's development factors.
+* **Stadium reputation:** from size, hospitality, the fans' mood and derby wins. It changes what naming-rights offers are worth.
+* **Manager rivalries:** a manager who beats you three times, or in a final, becomes a rival.
+* **Resignation:** the manager can resign. Offers come from interested clubs and an offer is needed to go on, as after a sacking. A new club's board sets its objectives on the day he arrives.
+* **World news from the simulation:** besides the existing stories, the news now covers takeovers, debt restructurings, AI academies opening, legends inducted at big clubs, managers poached by bigger clubs, and the retirement of notable players.
+
+**How the systems connect.** One event (`src/engine/events.js`) updates every system that needs it. Examples:
+* A sale updates the academy's revenue, the fans' view of transfers, a rivalry if the buyer is a rival, and the sold player's friends' morale.
+* A promotion updates the academy report.
+* A debut updates the academy report.
+* Board requests move real money and facility levels.
+* Fan satisfaction moves the fan mood that finance already used for gates and merchandise.
+* Investments change formulas in the finance, development and scouting engines (`src/engine/businessEffects.js`).
+* Season end, in order: archive, then legends, then fans, then business, then AI managers, then ownership, then the board's judgement.
+
+**Save format (still v12):** the new club fields are optional:
+* `boardroom`, `supporters`, `rivals`, `rivalCand`, `business`, `affiliates`, `legends`, `captains`, `aiManager`, `womensTeam`, `relations`.
+
+So are the new player fields:
+* `mentorId`, `devLog`, `injuryLog`, `trainFocus`.
+
+And the world field `managers`. A save made before this section loads with none of these and they appear as the season goes on. Traits, preferred foot and birthday are derived from the id and are not stored.
+
+**Files:**
+* New: `src/engine/boardroomEngine.js`, `supportersEngine.js`, `relationsEngine.js`, `businessEngine.js`, `businessEffects.js`, `managersEngine.js`, `legacyEngine.js`, `test/universe.test.js` (34 tests), and screenshots in `docs/evidence/universe/`.
+* Changed:
+  * `src/index.js`, `src/api.js` (14 routes) and `src/models.js`;
+  * `src/engine/developmentEngine.js`, `scoutingEngine.js`, `financeEngine.js` and `transferEngine.js`;
+  * `public/index.html`: five new screens (Boardroom, Business, Supporters, Club museum, Transfer centre), plus additions to the Dressing Room, Career and the player profile;
+  * `public/sw.js` (shell cache v34).
+
+**Verification (living universe):**
+* Build and ESLint passed (only the existing warning in `tactics-extra.test.js`).
+* Full Vitest run: 239 of 240 passed. The one failure is the soak's speed limit under parallel load (487 ms/week against 400). Alone, the soak passed at a median of 348 ms/week (the same as before this work). After the last fixes the stage-2, client and UI tests passed again (39/39).
+* The new weekly systems (academies, relationships, supporters, AI managers, business) cost about 7 ms a week together. Legends, AI managers and ownership run once a season.
+* Five seasons headless (seed 4242, `England`, 70 s on this 4-core machine). The manager opens an academy, answers requests and asks for funds; everything else is the world:
+
+| Season | Your club | Manager careers (pool) | AI clubs with academies | Academy-made players | Legends (all clubs) | Fan satisfaction |
+|---|---|---|---|---|---|---|
+| 2026 | Division 4 | 0 (0) | 7 | 0 | 1 | 43 |
+| 2027 | Division 4 | 78 (11) | 13 | 5 | 2 | 56 |
+| 2028 | Division 3 | 136 (18) | 23 | 13 | 3 | 69 |
+| 2029 | Division 3 | 215 (31) | 33 | 27 | 4 | 62 |
+| 2030 | Division 2 | 279 (40) | 39 | 39 | 30 | 70 |
+
+  Over the five seasons there were 6,385 transfers, 4,954 of them between AI clubs. Every player id stayed unique. The 17.9 MB save reloaded with the same world (players and academy network identical).
+* Screenshots: desktop and phone, `docs/evidence/universe/` (see its README).
+* Not tested on a real phone.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.
@@ -915,5 +1041,16 @@ screenshots, each labelled, with an index). The other documents were updated too
   * A `recover` touch (the ball taken back after it ran too far) is often not drawn touching.
   * The dribble's leg reach and posture are overlays on the run, not a dribbling clip.
 * Portraits show the club's default home kit, not a kit designed in the Studio.
+* **Portrait realism:**
+  * Portraits are renders of the game's own MakeHuman-based athletes, so they match the 3D players. They are not photographs.
+  * Skin and hair quality is limited by those base assets: hair cards, 1K skin atlases, and no expression targets in the match mesh.
+  * Blender is not used, because each portrait must match a character made at run time. Photo-real scanned heads would need paid, licensed assets; none were bought.
+* **Foreign-academy nationalities:** the 15 nations without a league have no national team, so their players are never called up.
+* **Women's team:**
+  * One eight-team league per country.
+  * Her players are not in the main player database, so they have no portraits, 3D figures or international football.
+* **Simulated for your club only, for speed:** supporter satisfaction, relationships and players' requests. Every club has a fan culture and AI managers, but only your club's fans and dressing room are followed week by week.
+* **AI managers:** their formation and tactic shape their club's play, and ability and reputation decide hiring. Ability does not change match strength (the match engine is unchanged).
+* **Not built:** player exchanges between affiliate clubs (affiliates take loans, share scouting and show their best youngster), and job interviews (applying for a job is decided by reputation, as before).
 * Sound was not checked on a real Android or iOS device, nor as an installed app.
 * Real-phone frame rate and first-half start on a real GPU were not measured.

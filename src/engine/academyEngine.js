@@ -389,7 +389,8 @@ function aiNetwork(world, rng) {
       const cost = upgradeCost(world, a);
       if (cost != null && !a.building && rich > cost * 6 && rng.chance(0.2)) upgrade(world, club, a.id);
     }
-    if (have.length >= 2 || rich < 3_000_000 * econ(world) || !rng.chance(club.identity === 'youth' ? 0.2 : 0.08)) continue;
+    // A few a season across the world: the richest clubs, and youth-minded ones more often.
+    if (have.length >= 2 || rich < 4_000_000 * econ(world) || !rng.chance(club.identity === 'youth' ? 0.1 : 0.03)) continue;
     const opts = Object.keys(COUNTRIES).filter(n => n !== club.country && !have.some(a => a.country === n));
     const pickFrom = rich > 8_000_000 * econ(world) ? opts : opts.filter(n => COUNTRIES[n].cost <= 1);
     const country = rng.pick(pickFrom.length ? pickFrom : opts);

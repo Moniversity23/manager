@@ -38,6 +38,12 @@ const KITS = require('./studio/kits');
 const REGIONAL = require('./engine/regionalEngine');
 const ACAD = require('./engine/academyEngine');
 const EV = require('./engine/events');
+const LEG = require('./engine/legacyEngine');
+const BR = require('./engine/boardroomEngine');
+const SUP = require('./engine/supportersEngine');
+const REL = require('./engine/relationsEngine');
+const BIZ = require('./engine/businessEngine');
+const MGR = require('./engine/managersEngine');
 const RENAMES = require('./data/renames.json');
 const { migrate, SAVE_VERSION } = require('./migrations');
 
@@ -258,6 +264,9 @@ class GameWorld {
     const me = this.club();
     me.badgeBonus = (this.manager.badge || 0) * 0.02;
     BOARD.setObjectives(this, me, this.league());
+    BR.seasonStart(this, me);
+    SUP.ensureRivals(this, me);
+    MGR.ensureClubs(this, c => this._aiManagerName(c, 0));
     this.jobOffers = (this.jobOffers || []).filter(o => o.kind === 'sacked');
     this.notify('season', `Season ${this.season}/${this.season + 1} begins in ${this.league().name}. Every player is fully fit and injury-free.`);
     if (deductions[me.id]) this.notify('board', `Administration: ${deductions[me.id]}-point deduction applied this season.`);
@@ -644,6 +653,11 @@ class GameWorld {
     for (const rep of SCOUT.weekly(this)) this.notify('scout', `🔭 Scout report: ${rep.name} (${rep.position}, ${rep.age}) — ability ${rep.ovr}, potential ${rep.pot}. Verdict: ${rep.verdict}.`, { playerId: rep.playerId });
     // Dressing room
     for (const e of DR.weekly(this, me, ws.reports)) this.notify(e.type, e.text, { playerId: e.playerId });
+    // Relationships and players' requests; the fans and the rivals
+    for (const e of REL.weekly(this, me, ws.reports)) this.notify(e.type === 'request' ? 'squad' : e.type, e.text, { playerId: e.playerId });
+    for (const e of SUP.weekly(this, me, ws.reports)) this.notify('fans', e.text);
+    // Injury history of your players (each injury once)
+    for (const p of [...me.squad, ...me.youth]) if (p.injury && p.injury.weeks > 0 && !p.injury.logged) { p.injury.logged = 1; (p.injuryLog || (p.injuryLog = [])).push([this.season, week, p.injury.type || 'injury', p.injury.weeks]); if (p.injuryLog.length > 30) p.injuryLog.shift(); }
     // Form: each of your players keeps his last five match ratings; every rated player builds a
     // season average, and every match you managed goes into the history archive.
     for (const rep of ws.reports) if (rep.myKey && rep.ratings) {
@@ -674,6 +688,7 @@ class GameWorld {
     }
     // AI boards react to results; a board that loses faith sacks its manager.
     this._aiBoards(week);
+    MGR.recordWeek(this, week);
     // The assistant renews key contracts when delegated.
     if (this.manager.delegate && this.manager.delegate.contracts && [8, 18, 28].includes(week)) this._autoRenew();
     // Newspaper
@@ -689,6 +704,8 @@ class GameWorld {
       const salary = FIN.weeklyPostings(c, { econ: this.econ, isManagerClub: c.id === me.id, loanedOut });
       if (salary) this.manager.wealth += salary;
       ACAD.postUpkeep(this, c);
+      const bz = BIZ.weekly(this, c);
+      if (bz && bz.women && c.id === me.id) { const r = bz.women; this.notify('club', `👩 ${r.home} ${r.hg}–${r.ag} ${r.away} (women's league, round ${r.round}).`); }
       FIN.closePeriod(c);
     }
     if (me.finance.balance >= 10_000_000) AW.unlock(this, 'millionaire');
@@ -725,6 +742,32 @@ class GameWorld {
     this.notify('career', `❌ Sacked by ${club.name}. ${reason} ${offers.length} club${offers.length > 1 ? 's have' : ' has'} offered you a job.`);
   }
 
+  setPlayerTraining(playerId, focus) {
+    const me = this.club();
+    const p = [...me.squad, ...me.youth].find(x => x.id === Number(playerId) && !x.retired);
+    if (!p) return { ok: false, error: 'He is not in your squad' };
+    const plans = ['club', 'technical', 'physical', 'tactical', 'mental', 'position'];
+    if (!plans.includes(focus)) return { ok: false, error: 'Unknown training plan' };
+    if (focus === 'club') delete p.trainFocus; else p.trainFocus = focus;
+    return { ok: true, player: p.name, focus };
+  }
+
+  resign() {
+    if (this.manager.status === 'sacked') return { ok: false, error: 'You are not employed by a club' };
+    if (this.weekState || this.liveMatch) return { ok: false, error: 'Finish this week first' };
+    const club = this.club();
+    this.manager.status = 'sacked';          // between jobs, as after a sacking: an offer is needed to go on
+    this.manager.resigned = true;
+    H.closeStint(this, 'resigned');
+    H.managerChange(this, club, this.manager.name, '', 'resigned');
+    const seen = new Set();
+    const offers = [...BOARD.jobOffers(this, 'promotion'), ...BOARD.jobOffers(this, 'sacked')].filter(o => !seen.has(o.clubId) && seen.add(o.clubId)).slice(0, 4).map(o => ({ ...o, kind: 'sacked' }));
+    this.jobOffers = offers.length ? offers : [this._fallbackOffer()];
+    this.notify('career', `👋 You resigned from ${club.name}. ${this.jobOffers.length} club${this.jobOffers.length > 1 ? 's want' : ' wants'} to talk to you — see Career.`);
+    EV.emit(this, 'ManagerDismissed', { clubId: club.id, name: this.manager.name, resigned: true });
+    return { ok: true, club: club.name, offers: this.jobOffers.length };
+  }
+
   _fallbackOffer() {
     const cur = this.manager.clubId;
     const weakest = this.clubs.filter(c => c.id !== cur && c.id !== this.manager.ownedClubId && c.division === 4).sort((a, b) => a.prestige - b.prestige || a.id - b.id)[0];
@@ -741,7 +784,10 @@ class GameWorld {
     H.closeStint(this, 'left');
     H.managerChange(this, c, c.managerName || this._aiManagerName(c, 0), this.manager.name, 'appointed');
     this.manager.clubId = c.id;
+    this.manager.resigned = false;
     H.openStint(this, c.id);
+    BR.seasonStart(this, c);            // the new board's objectives and the new club's rivals from day one
+    SUP.ensureRivals(this, c);
     this.manager.joinedSeason = this.season + (this.currentWeek >= this.totalWeeks - 2 ? 1 : 0);
     this.manager.status = 'employed';
     this.jobOffers = [];
@@ -1014,6 +1060,8 @@ class GameWorld {
     for (const t of intlEnd.trophies) { this.manager.trophies++; this.manager.reputation = clamp(this.manager.reputation + (t === 'World Nations Cup' ? 10 : 0), 1, 99); this.notify('trophy', `🏆 Your national team won the ${t}!`); }
     if (intlEnd.jobEnded) this.notify('international', `🌍 ${intlEnd.jobEnded}`);
     for (const o of intlEnd.offers) this.notify('international', `🌍 ${o.country} (ranked ${o.rank}) want you as their national team manager — alongside your club job. See International.`);
+    // The boardroom judges its own objectives first (members' satisfaction, confidence).
+    summary.boardroom = BR.seasonEnd(this, me, { metTarget: myIdx + 1 <= ((me.objective || {}).target ?? 99), trophies: seasonTrophies }).map(o => ({ text: o.text, met: o.met }));
     const verdict = BOARD.seasonReview(this, me, myIdx + 1, { promoted: summary.promotion, relegated: summary.relegation, trophies: seasonTrophies });
     summary.board = me.boardTrust;
     if (verdict === 'sacked') this._sack('The board was unhappy with the season.');
@@ -1036,6 +1084,19 @@ class GameWorld {
 
     // History: archive the whole season before loans end and players age.
     H.archiveSeason(this, finalTables, moves, { wnc: intlEnd.wnc });
+    // Legends, captains and the long-term achievements (from the archived season)
+    for (const x of LEG.seasonEnd(this, { promoted: summary.promotion })) {
+      if (x.club.id === me.id) this.notify('trophy', `⭐ ${x.legend.name} enters the club's Hall of Legends: ${x.legend.reason}.`);
+      else if (x.club.prestige >= 60) NEWS.story(this, 'club', `${x.legend.name} becomes a ${x.club.name} legend`, `${x.legend.name} has been inducted into the ${x.club.name} Hall of Legends: ${x.legend.reason}.`, [x.club.id], x.club.country === me.country ? 'nation' : 'world');
+    }
+    SUP.seasonEnd(this, me, myTable);
+    { const bz = BIZ.seasonEnd(this, me);
+      for (const a of bz.affiliates) this.notify('scout', `🤝 ${a.club} show you their best youngster: ${a.player}. Your scouts know everything about him.`, { playerId: a.playerId });
+      if (bz.women) this.notify('club', `👩 Women's team: finished ${bz.women.pos}${bz.women.champion ? ' — champions!' : ''}.${bz.women.left.length ? ` Leaving: ${bz.women.left.join(', ')}.` : ''}${bz.women.signed.length ? ` Signed: ${bz.women.signed.join(', ')}.` : ''}`);
+      if (bz.namingEnded) this.notify('finance', `The naming deal for ${bz.namingEnded} has ended.`); }
+    for (const mv of MGR.seasonEnd(this, finalTables, ME.squadStrength)) NEWS.story(this, 'club', `${mv.to} appoint ${mv.manager}`, `${mv.to} have hired ${mv.manager} from ${mv.from} after an outstanding season${mv.replaced ? `, replacing ${mv.replaced}` : ''}. ${mv.from} turn to ${mv.successor}.`, [mv.toId, mv.fromId], this.clubById(mv.toId)?.country === me.country ? 'nation' : 'world');
+    // Development trajectory of your players (ability at each season's end)
+    for (const p of [...me.squad, ...me.youth]) if (!p.retired) { (p.devLog || (p.devLog = [])).push([this.season, Math.round(p.currentAbility)]); if (p.devLog.length > 20) p.devLog.shift(); }
     // Loans end. Your own players come home with a report on how they did.
     for (const p of this.players.values()) {
       if (p.loan && p.loan.parentClubId === this.manager.clubId && p.clubId !== this.manager.clubId && !p.retired) this.notify('squad', `↩️ ${p.name} returns from his loan at ${this.clubById(p.clubId)?.name || 'his club'}: ${this._loanLine(p)}.`, { playerId: p.id });
@@ -1110,6 +1171,14 @@ class GameWorld {
       }
     }
 
+    // Ownership: rare takeovers, restructuring of clubs deep in debt, board members who resign
+    for (const e of BR.ownership(this, new RNG(hashString(`own:${this.seed}:${this.season}`)), id => id === me.id || id === this.manager.ownedClubId)) {
+      const mine = e.club.id === me.id;
+      if (e.kind === 'takeover') { NEWS.story(this, 'club', `Takeover at ${e.club.name}`, `${e.owner} has bought ${e.club.name} from ${e.old} and invested $${Math.round(e.investment / 1000)}K.`, [e.club.id], e.club.country === me.country || mine ? 'nation' : 'world'); if (mine) this.notify('board', `🏛 Takeover: ${e.owner} now owns the club and has invested $${Math.round(e.investment / 1000)}K. The new board gives you a fresh start — and expects more.`); }
+      else if (e.kind === 'restructuring') { NEWS.story(this, 'club', `${e.club.name} restructure their debt`, `The owner of ${e.club.name} has converted $${Math.round(e.amount / 1000)}K of debt; new investment is frozen.`, [e.club.id], mine ? 'nation' : 'world'); if (mine) this.notify('board', `🏛 Financial restructuring: the owner put in $${Math.round(e.amount / 1000)}K, and has frozen further investment.`); }
+      else if (e.kind === 'resignation' && mine) this.notify('board', `🏛 ${e.old} has resigned as ${e.role}; ${e.name} replaces him.`);
+    }
+
     // Re-election: the bottom two of each lowest division drop into regional football and two new
     // regional champions take their places (your clubs always survive the vote).
     const regional = REGIONAL.reElection(this, finalTables, BANNED_NAMES);
@@ -1127,7 +1196,17 @@ class GameWorld {
     for (const c of this.clubs) if (c.id !== me.id) FIN.aiInvest(c, this.rng);
     TR.aiMarketRound(this, 1);
     TR.enforceFreeAgentCap(this);
-    for (const [id, p] of this.players) if (p.retired) { H.retire(this, p); this.players.delete(id); }
+    // Retirements: the notable ones are archived (and the biggest make the news).
+    { const big = [];
+      for (const [id, p] of this.players) if (p.retired) {
+        if (H.retire(this, p)) { const apps = (p.career || []).reduce((t, r) => t + r[2] + r[3], 0); if (apps >= 350 || (p.honours || []).some(h => ['GB', 'P', 'K'].includes(h[1]))) big.push({ p, apps }); }
+        this.players.delete(id);
+      }
+      for (const { p, apps } of big.sort((x, y) => y.apps - x.apps).slice(0, 5)) {
+        const mine = (p.career || []).some(r => r[1] === me.id);
+        NEWS.story(this, 'player', `${p.name} retires`, `${p.name} (${p.position}, ${p.nation}) has retired at ${p.age} after ${apps} games${(p.honours || []).length ? ` and ${(p.honours || []).length} honours` : ''}.`, p.clubId != null ? [p.clubId] : [], mine ? 'nation' : 'world');
+        if (mine) this.notify('news', `👋 ${p.name}, who played for you, has retired after ${apps} games.`);
+      } }
     SCOUT.prune(this);
     for (const id of Object.keys(this.negotiations)) if (!this.players.has(Number(id))) delete this.negotiations[id];
     for (const c of this.clubs) this._ensureMatchSquad(c);
@@ -1253,6 +1332,7 @@ class GameWorld {
     const me = this.club();
     const p = this.players.get(playerId);
     if (!p || p.retired) return { ok: false, error: 'Player not found' };
+    { const no = this._refusesMove(p, me); if (no) return { ok: false, refused: true, error: no }; }
     if (terms && (p.talksBlockedUntil || 0) > this._absWeek()) return { ok: false, error: `${p.name}'s agent will not talk to you for a few weeks` };
     if (!fromClubId || p.clubId == null) {
       if (p.clubId != null) return { ok: false, error: 'Player is not a free agent' };
@@ -1302,7 +1382,7 @@ class GameWorld {
     return { ok: true, kind, player: p.name, playerId: p.id, demand: st.demand, round: st.round, patience: st.demand.agent.patience,
       blocked: (p.talksBlockedUntil || 0) > this._absWeek(), roles: NEG.ROLES.map(r => ({ id: r, label: NEG.ROLE_LABEL[r] })),
       currentWage: p.weeklyWage, contractYears: p.contractYears, fromClubId: from ? from.id : null, fromClub: from ? from.name : null,
-      askFee: from ? this._offerProfile(p, from, me).askFee : 0, wageHeadroom: this._budgetView(me, this.league()).wageHeadroom };
+      askFee: from ? this._offerProfile(p, from, me).askFee : 0, wageHeadroom: this._budgetView(me, this.league()).wageHeadroom, refuses: own ? null : this._refusesMove(p, me) };
   }
 
   negotiate(playerId, body = {}) {
@@ -1314,6 +1394,18 @@ class GameWorld {
     if (!own) return this.buyPlayer(playerId, p.clubId, body.fee || 0, body);
     if (p.loan) return { ok: false, error: 'He is on loan here' };
     return this._talks(p, 'renew', body, 0, () => ({}));
+  }
+
+  // Some players will not join some clubs: a loyal or long-serving player will not cross to his
+  // club's rival, and an ambitious star will not drop to a club far below his own. Fixed reasons
+  // (no randomness), shown before talks start.
+  _refusesMove(p, buyer) {
+    const from = p.clubId != null ? this.clubById(p.clubId) : null;
+    const traits = REL.traitsOf(p);
+    const seasonsHere = from ? (p.career || []).filter(r => r[1] === from.id && !r[12]).length : 0;
+    if (from && (buyer.rivals || []).some(r => r.clubId === from.id) && (traits.includes('Loyal') || seasonsHere >= 4)) return `${p.name} refuses to join ${from.name}'s rivals.`;
+    if (from && traits.includes('Ambitious') && p.currentAbility >= 68 && buyer.prestige < from.prestige - 25 && buyer.division > from.division) return `${p.name} will not drop down to a smaller club.`;
+    return null;
   }
 
   _talks(p, kind, body, fee, onAccept) {
@@ -1433,8 +1525,14 @@ class GameWorld {
   onTransfer(p, from, to, fee) {
     NEWS.transfer(this, p, from, to, fee);
     const quiet = !((from && (from.id === this.manager.clubId || from.id === this.manager.ownedClubId)) || to.id === this.manager.clubId || to.id === this.manager.ownedClubId) && fee < 5_000_000;
-    if (from) EV.emit(this, 'PlayerSold', { playerId: p.id, name: p.name, fromClubId: from.id, toClubId: to.id, fee }, { quiet });
-    EV.emit(this, 'PlayerSigned', { playerId: p.id, name: p.name, fromClubId: from ? from.id : null, toClubId: to.id, fee }, { quiet });
+    const ovr = Math.round(p.currentAbility);
+    if (from) EV.emit(this, 'PlayerSold', { playerId: p.id, name: p.name, fromClubId: from.id, toClubId: to.id, fee, ovr }, { quiet });
+    const e = EV.emit(this, 'PlayerSigned', { playerId: p.id, name: p.name, fromClubId: from ? from.id : null, toClubId: to.id, fee, ovr }, { quiet });
+    const me = this.club();
+    if (me && (to.id === me.id || (from && from.id === me.id))) {
+      SUP.onTransfer(this, me, e);
+      if (from && from.id === me.id) for (const x of REL.onSold(this, me, p.id)) this.notify('squad', x.text, { playerId: x.playerId });
+    }
   }
   leaderboardEntry() {
     const c = this.club();
@@ -1454,10 +1552,11 @@ class GameWorld {
           const c = this.clubById(id);
           c.boardTrust = clamp(Math.round((c.boardTrust + (gf > ga ? 0.8 : gf < ga ? -1.1 : 0)) * 10) / 10, 0, 100);
           if (week >= 6 && c.boardTrust < 22 && c.sackedSeason !== this.season) {
+            MGR.ensureClubs(this, x => this._aiManagerName(x, 0));
             const old = c.managerName || this._aiManagerName(c, 0);
             c.sackedSeason = this.season;
             c.boardTrust = 50;
-            c.managerName = this._aiManagerName(c, 1);
+            MGR.sack(this, c);                       // a real manager leaves; the best the club can attract comes in
             H.managerChange(this, c, old, c.managerName, 'sacked');
             NEWS.sacking(this, c, old);
           }
@@ -1539,7 +1638,7 @@ class GameWorld {
       loanFee: Math.round(Math.max(20_000, base * (p.age <= 21 ? 0.05 : 0.08))), wageContribution: Math.round(p.weeklyWage * (p.currentAbility >= 70 ? 0.65 : 0.45)) };
   }
 
-  loanIn(playerId, fromClubId, loanFee, wageContribution) {
+  loanIn(playerId, fromClubId, loanFee, wageContribution, buyOption = false) {
     const guard = this._windowGuard();
     if (guard) return guard;
     const me = this.club();
@@ -1548,17 +1647,41 @@ class GameWorld {
     if (!from || !p || !from.squad.includes(p)) return { ok: false, error: 'Player not in that squad' };
     if (p.loan) return { ok: false, error: 'Player already out on loan' };
     const profile = this._offerProfile(p, from, me);
-    const fee = Math.max(profile.loanFee, Math.round(loanFee || 0));
+    // With an option to buy, the parent club asks 15% more for the loan and agrees the fee now.
+    const fee = Math.round(Math.max(profile.loanFee, Math.round(loanFee || 0)) * (buyOption ? 1.15 : 1));
     const wage = Math.min(p.weeklyWage, Math.max(profile.wageContribution, Math.round(wageContribution || 0)));
+    const option = buyOption ? { fee: Math.round(TR.playerValue(p, this.econ) * 1.05 / 1000) * 1000, season: this.season } : null;
     if (me.finance.balance < fee) return { ok: false, error: 'Insufficient balance' };
     FIN.post(me, 'Loan fees', -fee, `${p.name} on loan from ${from.name}`);
     FIN.post(from, 'Loan fees', fee, `${p.name} loaned to ${me.name}`);
     from.squad = from.squad.filter(x => x.id !== p.id);
     me.squad.push(p);
     p.clubId = me.id;
-    p.loan = { parentClubId: from.id, fee, wageContribution: wage, startSeason: this.season, endSeason: this.season + 1 };
+    p.loan = { parentClubId: from.id, fee, wageContribution: wage, startSeason: this.season, endSeason: this.season + 1, ...(option ? { option } : {}) };
     H.move(this, p, from.id, me.id, fee, 'L');
-    return { ok: true, player: p.name, loanFee: fee, wageContribution: wage, action: 'loaned' };
+    EV.emit(this, 'PlayerLoaned', { playerId: p.id, name: p.name, fromClubId: from.id, toClubId: me.id, fee, option: option ? option.fee : null });
+    return { ok: true, player: p.name, loanFee: fee, wageContribution: wage, action: 'loaned', option: option ? option.fee : null };
+  }
+
+  // Loan-to-buy: the agreed fee makes the move permanent, any time while he is with you (the
+  // option lapses when the loan ends at season end).
+  exerciseOption(playerId) {
+    const me = this.club();
+    const p = this.players.get(Number(playerId));
+    if (!p || !p.loan || p.clubId !== me.id || p.loan.parentClubId === me.id) return { ok: false, error: 'He is not on loan with you' };
+    const opt = p.loan.option;
+    if (!opt) return { ok: false, error: 'This loan has no option to buy' };
+    if (FIN.spendingFrozen(me)) return { ok: false, error: 'The board has frozen transfer spending' };
+    if (me.finance.balance < opt.fee) return { ok: false, error: `The option costs $${Math.round(opt.fee / 1000)}K` };
+    const parent = this.clubById(p.loan.parentClubId);
+    FIN.post(me, 'Transfer spending', -opt.fee, `${p.name}: option to buy exercised`);
+    if (parent) FIN.post(parent, 'Transfer income', opt.fee, `${p.name} sold to ${me.name} (option)`);
+    H.move(this, p, parent ? parent.id : null, me.id, opt.fee, 'T');
+    p.loan = null; p.lastFee = opt.fee; p.contractYears = Math.max(p.contractYears, 3);
+    p.history.clubs.push({ clubId: me.id, season: this.season });
+    AW.recordTransfer(this, p, parent, me, opt.fee);
+    this.onTransfer(p, parent, me, opt.fee);
+    return { ok: true, player: p.name, fee: opt.fee };
   }
 
   // ── history archive views (src/engine/historyEngine.js holds the data) ─────────
@@ -1758,6 +1881,13 @@ class GameWorld {
         fee, wageShare: Math.round(share * 100), wagePaid: Math.round(p.weeklyWage * share), clubRating: Math.round(ca),
         sameCountry: c.country === me.country, score: roleRank[role] * 10 + Math.abs(ca - p.currentAbility) / 4 + (c.country === me.country ? 0 : 3) - share * 4 + (h % 5) / 10 });
     }
+    // Affiliate clubs always take him, as a starter, and pay all his wages (businessEngine).
+    for (const a of me.affiliates || []) {
+      const c = this.clubById(a.clubId);
+      if (!c || c.squad.length >= 32 || cands.some(x => x.clubId === c.id)) continue;
+      const lg = this.leagueOf(c.id);
+      cands.push({ clubId: c.id, club: c.name, country: c.country, league: lg ? lg.name : '', division: c.division, role: 'starter', fee: 0, wageShare: 100, wagePaid: p.weeklyWage, clubRating: Math.round(avg(c)), sameCountry: false, affiliate: true, score: -100 });
+    }
     cands.sort((a, b) => a.score - b.score);
     const offers = cands.slice(0, 8).map(({ score, ...o }) => o);
     return { ok: true, playerId: p.id, name: p.name, weeklyWage: p.weeklyWage, ovr: p.currentAbility, offers,
@@ -1896,6 +2026,82 @@ class GameWorld {
   signProspect(id, playerId) { return ACAD.sign(this, this.club(), String(id || ''), Number(playerId)); }
   rejectProspect(id, playerId) { return ACAD.reject(this, this.club(), String(id || ''), Number(playerId)); }
   monitorProspect(id, playerId) { return ACAD.monitor(this, this.club(), String(id || ''), Number(playerId)); }
+
+  // ── the boardroom, players' requests, the business, the museum (stage 2 engines) ──
+  boardRequest(kind, extra = {}) { return BR.request(this, this.club(), String(kind || ''), { type: extra.type }); }
+  respondRequest(id, key) { return REL.respond(this, this.club(), Number(id), String(key || '')); }
+  invest(key) { return BIZ.invest(this, this.club(), String(key || '')); }
+  acceptNaming() { return BIZ.acceptNaming(this, this.club()); }
+  addAffiliate(clubId) { return BIZ.addAffiliate(this, this.club(), Number(clubId)); }
+  endAffiliate(clubId) { return BIZ.endAffiliate(this, this.club(), Number(clubId)); }
+  establishWomen() { return BIZ.establishWomen(this, this.club()); }
+  upgradeWomen() { return BIZ.upgradeWomen(this, this.club()); }
+  museum(clubId) { return LEG.museum(this, Number(clubId) || this.manager.clubId); }
+  aiManagerView(clubId) { MGR.ensureClubs(this, c => this._aiManagerName(c, 0)); const v = MGR.view(this, Number(clubId)); return v ? { ok: true, manager: v } : { ok: false, error: 'No AI manager at that club' }; }
+
+  // The transfer centre: your talks, rumours (from what clubs need and can afford), every deal and
+  // loan this season involving you, the big deals around the world, and the season's money.
+  _transferCentre(c) {
+    const name = id => (id == null ? 'free agency' : this.clubById(id)?.name || H.nameOf(this, id));
+    const season = this.season;
+    const deals = EV.recent(this, e => e.type === 'PlayerSigned' && e.season === season, 120);
+    const mine = deals.filter(e => e.toClubId === c.id || e.fromClubId === c.id).map(e => ({ season: e.season, week: e.week, text: e.toClubId === c.id ? `In: ${e.name} from ${name(e.fromClubId)}${e.fee ? ` ($${Math.round(e.fee / 1000)}K)` : ' (free)'}` : `Out: ${e.name} to ${name(e.toClubId)}${e.fee ? ` ($${Math.round(e.fee / 1000)}K)` : ''}` }));
+    const world = deals.filter(e => e.toClubId !== c.id && e.fromClubId !== c.id && e.fee >= 1_000_000).slice(0, 12).map(e => ({ season: e.season, week: e.week, text: `${e.name}: ${name(e.fromClubId)} → ${name(e.toClubId)} ($${(e.fee / 1e6).toFixed(1)}M)` }));
+    const loans = [...this._loanedOutView().map(p => ({ text: `Out on loan: ${p.name} at ${p.loanClub}` })), ...c.squad.filter(p => p.loan && p.loan.parentClubId !== c.id).map(p => ({ text: `On loan here: ${p.name} from ${name(p.loan.parentClubId)}` }))];
+    const negotiations = Object.entries(this.negotiations || {}).filter(([, n]) => n && n.season === season).map(([id, n]) => { const p = this.players.get(Number(id)); return p ? { playerId: p.id, name: p.name, kind: n.kind === 'renew' ? 'Renewal' : 'Signing', round: n.round || 0 } : null; }).filter(Boolean);
+    // Rumours: the richest clubs with a need are linked with your best players and the listed or
+    // unhappy players elsewhere (fixed per week: no randomness).
+    const rumours = [];
+    const rich = this.clubs.filter(x => x.id !== c.id && x.finance.balance > 2_000_000).sort((a, b) => b.finance.balance - a.finance.balance || a.id - b.id).slice(0, 12);
+    const best = c.squad.filter(p => !p.retired && !p.loan).sort((a, b) => b.currentAbility - a.currentAbility).slice(0, 3);
+    for (const p of best) { const x = rich[hashString(`rum:${p.id}:${season}:${this.currentWeek}`) % Math.max(1, rich.length)]; if (x && hashString(`rum2:${p.id}:${this.currentWeek}`) % 3 === 0) rumours.push({ playerId: p.id, text: `${x.name} are said to be watching ${p.name}.` }); }
+    for (const p of [...this.players.values()].filter(p => !p.retired && p.clubId != null && p.clubId !== c.id && (p.wantsOut || p.listedForSale) && p.currentAbility >= 55).sort((a, b) => b.currentAbility - a.currentAbility).slice(0, 4)) {
+      const x = rich[hashString(`rum3:${p.id}:${season}`) % Math.max(1, rich.length)];
+      rumours.push({ playerId: p.id, text: `${p.name} (${name(p.clubId)}) ${p.wantsOut ? 'wants a move' : 'is up for sale'}${x && x.id !== p.clubId ? `; ${x.name} are interested` : ''}.` });
+    }
+    const L = c.ledger.filter(l => l.season === season);
+    const per = c.finance.period && c.finance.period.season === season ? [c.finance.period] : [];
+    const sum = k => [...L, ...per].reduce((t, l) => t + ((l.items || {})[k] || 0), 0);
+    const received = sum('Transfer income'), spent = -sum('Transfer spending');
+    return { mine, world, loans, negotiations, rumours: rumours.slice(0, 8), money: { spent, received, net: received - spent }, recommendations: this._scoutRecommendations(c) };
+  }
+
+  // Scout recommendations: only players the scouts know well enough (better scouts, a scouting
+  // network and affiliates know more), in seven kinds — undervalued (a club in debt or a contract
+  // running out), young prospects, expiring contracts, unhappy or listed, loan chances, free agents,
+  // and players for the weakest position in your team.
+  _scoutRecommendations(c) {
+    const sq = c.squad.filter(p => !p.retired && !p.loan);
+    if (!sq.length) return [];
+    const avg = sq.reduce((t, p) => t + p.currentAbility, 0) / sq.length;
+    const best = {}; for (const p of sq) best[p.position] = Math.max(best[p.position] || 0, p.currentAbility);
+    const needPos = POS_ALL.filter(pos => pos !== 'CF').sort((a, b) => (best[a] || 0) - (best[b] || 0))[0];
+    const out = { undervalued: [], prospect: [], expiring: [], unhappy: [], loan: [], free: [], fit: [] };
+    for (const p of this.players.values()) {
+      if (p.retired || p.clubId === c.id || p.age < 16 || (p.currentAbility < avg - 8 && p.age > 20)) continue;   // far below the squad: never worth a report
+      const k = SCOUT.knowledge(this, p, c);
+      if (k < 40) continue;
+      const est = SCOUT.estimate(this, p, c);
+      const from = p.clubId != null ? this.clubById(p.clubId) : null;
+      const row = { playerId: p.id, name: p.name, age: p.age, position: p.position, club: from ? from.name : 'Free agent', est, known: k };
+      if (!from) { if (est >= avg - 4 && p.age <= 33) out.free.push({ ...row, why: 'Free agent: no fee' }); continue; }
+      if (from.finance.balance < 0 && est >= avg) out.undervalued.push({ ...row, why: `${from.name} are in debt and need to sell` });
+      else if (p.contractYears <= 1 && est >= avg) out.expiring.push({ ...row, why: 'Contract ends this season' });
+      if ((p.wantsOut || p.listedForSale) && est >= avg - 3) out.unhappy.push({ ...row, why: p.wantsOut ? 'Wants to leave' : 'Listed for sale' });
+      if (p.age <= 20 && k >= 55 && p.hiddenPotential >= avg + 6) out.prospect.push({ ...row, why: 'Could become better than anyone in your squad' });
+      if (p.age <= 23 && from.division < c.division && (p.recentMinutes || 0) < 30 && est >= avg) out.loan.push({ ...row, why: `Hardly plays at ${from.name}: a loan chance` });
+      if (p.position === needPos && est >= (best[needPos] || 0) + 4) out.fit.push({ ...row, why: `Better than your best ${needPos}` });
+    }
+    const label = { undervalued: 'Undervalued', prospect: 'Young prospect', expiring: 'Expiring contract', unhappy: 'Unsettled', loan: 'Loan opportunity', free: 'Free agent', fit: 'Fits your team' };
+    // One line per player: a second reason joins the first.
+    const recs = [], seen = new Map();
+    for (const [kind, list] of Object.entries(out)) for (const r of list.sort((a, b) => b.est - a.est || a.playerId - b.playerId).slice(0, 3)) {
+      const had = seen.get(r.playerId);
+      if (had) { had.why += `; ${r.why.charAt(0).toLowerCase()}${r.why.slice(1)}`; continue; }
+      const x = { ...r, kind, label: label[kind] }; seen.set(r.playerId, x); recs.push(x);
+    }
+    return recs;
+  }
 
   upgradeFacility(type, clubId = this.manager.clubId) {
     const c = this.clubById(clubId);
@@ -2300,12 +2506,14 @@ class GameWorld {
       continental: this._continentalView(),
       liveMatch: this.liveMatch ? this.halftimeView() : null,
       lastMatch: this.lastMatch,
-      manager: { name: this.manager.name, wealth: Math.round(this.manager.wealth), ownedClubId: this.manager.ownedClubId, reputation: this.manager.reputation, badge: this.manager.badge || 0, status: this.manager.status || 'employed', sacks: this.manager.sacks || 0, nationalTeam: this.intl && this.intl.job ? this.intl.job.country : null },
+      manager: { name: this.manager.name, wealth: Math.round(this.manager.wealth), ownedClubId: this.manager.ownedClubId, reputation: this.manager.reputation, badge: this.manager.badge || 0, status: this.manager.status || 'employed', resigned: !!this.manager.resigned, sacks: this.manager.sacks || 0, nationalTeam: this.intl && this.intl.job ? this.intl.job.country : null },
       ownedClub: this._clubSummary(this.clubById(this.manager.ownedClubId)),
       ...this._careerViews(c, lg),
       decisions: this._decisions(c, budget),
       dressingRoom: DR.view(this, c),
       academyNetwork: ACAD.view(this, c),
+      boardroom: BR.view(this, c), supporters: SUP.view(this, c), relations: REL.view(this, c), business: BIZ.view(this, c),
+      careerStage: LEG.careerStage(this), transferCentre: this._transferCentre(c),
       scouting: {
         slots: SCOUT.slots(c), fee: SCOUT.SCOUT_FEE[clamp(c.division, 1, 4) - 1], reports: (this.scouting.reports || []).slice(0, 15).map(r => { const p = this.players.get(r.playerId); return p ? { ...r, look: mergeForRenderer(p), clubId: p.clubId } : r; }),
         assignments: (this.scouting.assignments || []).map(a => { const p = this.players.get(a.playerId); return p ? { playerId: p.id, look: mergeForRenderer(p), clubId: p.clubId, name: p.name, position: p.position, age: p.age, club: p.clubId != null ? this.clubById(p.clubId)?.name : 'Free agent', known: SCOUT.knowledge(this, p, c), weeksLeft: SCOUT.weeksToReport(this, p, c) } : null; }).filter(Boolean),
@@ -2360,7 +2568,7 @@ class GameWorld {
       cups: this.cups, achievements: this.achievements, records: this.records, jobOffers: this.jobOffers, staffMarket: this.staffMarket,
       sponsorOffers: this.sponsorOffers, flags: this.flags,
       knowledge: this.knowledge, scouting: this.scouting, negotiations: this.negotiations, news: this.news, newsSeq: this.newsSeq,
-      challenges: this.challenges, intl: this.intl, archive: this.archive, eventLog: this.eventLog || [],
+      challenges: this.challenges, intl: this.intl, archive: this.archive, eventLog: this.eventLog || [], managers: this.managers || null,
       clubs: this.clubs.map(c => c.toData()),
       players: [...this.players.values()].map(p => p.toData()),
       leagues: this.leagues.map(l => l.toData()),
@@ -2407,6 +2615,7 @@ class GameWorld {
     w.challenges = data.challenges || null;
     w.intl = data.intl || null;
     w.eventLog = data.eventLog || [];
+    w.managers = data.managers || null;
     w.manager.delegate ??= { contracts: false, bids: false };
     w.pyramids = data.pyramids;
     for (const pd of data.players) w.players.set(pd.id, Player.fromData(pd));

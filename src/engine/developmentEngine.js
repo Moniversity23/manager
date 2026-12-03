@@ -6,6 +6,8 @@
 // comes only from age (ageDecline) and is applied separately so the two can be tested apart.
 
 const { clamp, POS_ATTRS, ATTR_KEYS } = require('../utils');
+const BFX = require('./businessEffects');
+const MENTOR = 1.06;
 const { staffMod, staffRating } = require('./staffEngine');
 
 const WEEKS_PER_SEASON = 32;
@@ -44,6 +46,8 @@ function growthFactors(p, club) {
   if (r != null) f.push(['Match form', clamp(1 + (r - 6.6) * 0.18, 0.85, 1.25)]);
   f.push(['Personality', PERSONALITY_GROWTH[p.personality] || 1]);
   f.push(['Morale', clamp(0.9 + (p.morale - 40) / 250, 0.9, 1.1)]);
+  if (p.mentorId) f.push(['Mentor', MENTOR]);
+  if (BFX.techGrowth(club) > 1) f.push(['Performance analysis', BFX.techGrowth(club)]);
   f.push(['Training facilities', 1 + 0.05 * ((club.facilities.training || 1) - 1)]);
   f.push(['Coaches', staffMod(club, 'coach', 0.02) * (p.age <= 21 ? staffMod(club, 'youth', 0.02) : 1) * (1 + (club.badgeBonus || 0))]);
   f.push(['Training intensity', 1 + (clamp(club.trainingIntensity || 3, 1, 5) - 3) * 0.05]);
@@ -56,7 +60,7 @@ function growthFactors(p, club) {
 // player every week). Club-wide parts are worked out once per club per week.
 function clubGrowth(club) {
   return { facilities: 1 + 0.05 * ((club.facilities.training || 1) - 1), coach: staffMod(club, 'coach', 0.02) * (1 + (club.badgeBonus || 0)), youth: staffMod(club, 'youth', 0.02),
-    intensity: 1 + (clamp(club.trainingIntensity || 3, 1, 5) - 3) * 0.05, focus: FOCUS_ATTRS[club.trainingFocus] || ATTR_KEYS };
+    intensity: 1 + (clamp(club.trainingIntensity || 3, 1, 5) - 3) * 0.05, tech: BFX.techGrowth(club), focus: FOCUS_ATTRS[club.trainingFocus] || ATTR_KEYS };
 }
 function growthMultiplier(p, cg) {
   const mins = p.recentMinutes || 0;
@@ -66,7 +70,8 @@ function growthMultiplier(p, cg) {
   else if (p.seasonStats && p.seasonStats.rn) r = p.seasonStats.rs / p.seasonStats.rn;
   if (r != null) m *= clamp(1 + (r - 6.6) * 0.18, 0.85, 1.25);
   m *= (PERSONALITY_GROWTH[p.personality] || 1) * clamp(0.9 + (p.morale - 40) / 250, 0.9, 1.1);
-  m *= cg.facilities * cg.coach * (p.age <= 21 ? cg.youth : 1) * cg.intensity;
+  m *= cg.facilities * cg.coach * (p.age <= 21 ? cg.youth : 1) * cg.intensity * (cg.tech || 1);
+  if (p.mentorId) m *= MENTOR;                                       // a veteran's guidance (relationsEngine)
   if (cg.focus !== ATTR_KEYS) { const key = POS_ATTRS[p.position] || ATTR_KEYS; let n = 0; for (const k of key) if (cg.focus.includes(k)) n++; if (n >= 2) m *= 1.06; }
   if (p.fitness < 60) m *= 0.9;
   return m;
@@ -94,7 +99,8 @@ function trainPlayer(p, club, rng, cg = clubGrowth(club)) {
   if (points <= 0) return 0;
   const keyAttrs = POS_ATTRS[p.position] || ATTR_KEYS;
   const keyW = [0.3, 0.27, 0.23, 0.2];
-  const focus = FOCUS_ATTRS[club.trainingFocus] || ATTR_KEYS;
+  // His own plan when he has one (the key skills of his position, or a focus), otherwise the club's.
+  const focus = p.trainFocus === 'position' ? keyAttrs : (FOCUS_ATTRS[p.trainFocus || club.trainingFocus] || ATTR_KEYS);
   keyAttrs.forEach((k, i) => { p.attributes[k] = Math.min(99, p.attributes[k] + points * 0.6 * keyW[i]); });
   for (const k of focus) p.attributes[k] = Math.min(99, p.attributes[k] + points * 0.4 / focus.length);
   p.refreshAbility();
@@ -118,7 +124,8 @@ function ageDecline(p, rng) {
 // training growth and age decline. Applied identically to AI clubs and the manager's club.
 function trainWeek(club, rng, events) {
   const intensity = clamp(club.trainingIntensity || 3, 1, 5);
-  const med = club.facilities.medical || 1;
+  const med = (club.facilities.medical || 1) + BFX.recoveryBonus(club);   // + the sports science centre
+  const injuryFactor = BFX.injuryFactor(club);
   const cg = clubGrowth(club);
   for (const p of [...club.squad, ...club.youth]) {
     if (p.retired) continue;
@@ -129,7 +136,7 @@ function trainWeek(club, rng, events) {
     }
     p.fitness = clamp(p.fitness + weeklyRecovery(p, club), 0, 100);
     p.morale = clamp(p.morale + (66 - p.morale) * 0.04, 20, 100);
-    if (!p.injury && rng.chance(0.002 * (0.5 + p.injuryRisk / 15) * (intensity / 3))) {
+    if (!p.injury && rng.chance(0.002 * (0.5 + p.injuryRisk / 15) * (intensity / 3) * injuryFactor)) {
       p.injury = { type: 'training knock', weeks: rng.int(1, 3) };
       p.seasonStats.inj = (p.seasonStats.inj || 0) + 1; p.history.injuries = (p.history.injuries || 0) + 1;
       if (events) events.push({ type: 'knock', playerId: p.id, weeks: p.injury.weeks });

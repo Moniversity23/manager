@@ -117,6 +117,22 @@ function talk(world, club, p, kind) {
     p.playLog = [];
     delta = brokenBefore ? 3 : 10;
     reaction = brokenBefore ? 'does not really believe you' : `believes you (${NEG.ROLE_LABEL[up].toLowerCase()} promised)`;
+  } else if (kind === 'criticise') {
+    // After a poor game the tough ones respond; after a good one it feels unfair; the temperamental sulk.
+    const last = p.ratings && p.ratings.length ? p.ratings[p.ratings.length - 1] : null;
+    if (last != null && last >= 7) { delta = -8; reaction = 'feels he is being treated unfairly after a good game'; }
+    else if (tough) { delta = 4; reaction = 'takes it on board'; }
+    else if (pers === 'Temperamental') { delta = -10; reaction = 'reacts angrily'; }
+    else { delta = -4; reaction = 'is stung by it'; }
+  } else if (kind === 'encourage') {
+    delta = p.age <= 21 ? 7 : p.age <= 23 ? 5 : 2;
+    if (pers === 'Lazy') delta = Math.min(delta, 2);
+    reaction = delta >= 5 ? 'grows in confidence' : 'thanks you';
+  } else if (kind === 'resolve') {
+    // Clearing the air with an unhappy player: it works when he is still willing to listen.
+    if (!(p.wantsOut || (p.unhappyWeeks || 0) > 0 || p.morale < 50)) return { ok: false, error: `${p.name} has no grievance to clear up` };
+    if (p.morale >= 30 || tough || pers === 'Balanced') { p.unhappyWeeks = Math.max(0, (p.unhappyWeeks || 0) - 2); delta = 6; reaction = 'feels listened to; the air is clearer'; }
+    else { delta = -2; reaction = 'is not ready to listen yet'; }
   } else if (kind === 'stay') {
     if (!p.wantsOut) return { ok: false, error: `${p.name} is not asking to leave` };
     if (p.morale >= 40 || pers === 'Leader' || pers === 'Model Pro') { p.wantsOut = false; p.unhappyWeeks = 0; delta = 5; reaction = 'agrees to stay and fight for his place'; }

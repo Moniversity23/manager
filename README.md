@@ -36,6 +36,18 @@ MongoDB saves with a gzip-file fallback.
   development budget; prospects arrive during the season to be evaluated (ranges), monitored, signed on youth
   contracts or let go; academy reports and history. AI clubs run academies too. Every player has a portrait
   rendered from his own 3D athlete (studio or light headshot style), on every screen that lists players.
+- **Boardroom:** five board members with their own priorities, two extra objectives a season, requests (funds,
+  half of a stadium or facility project, scouting money, an easier target), one challenge of a refusal, rare
+  takeovers and restructurings.
+- **Supporters and rivals:** six fan cultures, eight factors behind their satisfaction (which moves gates and
+  merchandise), protests and banners; local rivals, new rivalries from finals, title races and transfers, derbies.
+- **People:** traits, friendships, rivalries for a place and mentorships; players ask for minutes, loans,
+  contracts, better facilities or a move, and every answer has a consequence; individual training plans.
+- **Business:** sports science, scouting network, megastore, club TV, commercial HQ, hospitality, naming rights,
+  two affiliate clubs abroad and a women's team with her own squad and league.
+- **Living world and legacy:** AI managers with careers who are sacked, hired and poached; a Hall of Legends and
+  club museum (trophy cabinet, records, famous matches, historic squads); a transfer centre; career stages and
+  long-term achievements; resignation.
 - **Agents and contracts:** every player has an agent who asks for wage, signing bonus, agent fee, length,
   squad role and sometimes a release clause; offers are accepted, countered (patience runs out) or walked out on.
   Cheap release clauses get triggered by other clubs.

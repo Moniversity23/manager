@@ -42,7 +42,11 @@ function playerValue(p, econ = 1) {
   if (r != null) perf *= Math.max(0.93, Math.min(1.1, 1 + (r - 6.6) * 0.06));
   const cy = p.contractYears ?? 2;
   const contract = cy <= 0 ? 0.5 : cy === 1 ? 0.8 : cy >= 4 ? 1.1 : 1;
-  const v = (base + potBonus) * ageMultiplier(p.age) * perf * contract * econ;
+  // An injury-prone player is worth less; an international or award winner a little more.
+  const h = p.history || {};
+  const fitness = (h.injuries || 0) >= 8 ? 0.88 : (h.injuries || 0) >= 5 ? 0.94 : 1;
+  const standing = 1 + Math.min(0.08, (h.caps || 0) * 0.004) + Math.min(0.06, (h.awards || 0) * 0.03);
+  const v = (base + potBonus) * ageMultiplier(p.age) * perf * contract * fitness * standing * econ;
   return Math.max(10_000, Math.round(v / 1000) * 1000);
 }
 

@@ -11,6 +11,7 @@ const PERSONALITY = ['Professional', 'Ambitious', 'Lazy', 'Leader', 'Temperament
 // Names come from the player's nation (src/names.js).
 const { poolFor } = require('./names');
 const LOOK = require('./look');
+const REL = require('./engine/relationsEngine');
 // The look the renderers draw (his permanent look, his face seed, and any Player Studio changes), so
 // his portrait, his close-ups and his figure on the pitch are the same man.
 const { mergeForRenderer } = require('./studio/appearanceService');
@@ -34,10 +35,10 @@ const YOUTH_CAPS = { ovr: 55, attr: 75, wonderkidOvr: 60, wonderkidAttr: 82 };
 
 // Fields only some players/clubs have (dressing room, agents, scouting): saved only when set, so
 // 14,000 players do not carry empty keys and a save/load round trip stays identical.
-const PLAYER_OPTIONAL = ['releaseClause', 'promise', 'playLog', 'unhappy', 'unhappyWeeks', 'talkWeek', 'talksBlockedUntil', 'seasonStartAbility', 'ratings', 'career', 'moves', 'honours', 'look', 'studioProfile', 'origin', 'traits', 'relations', 'requests', 'legend', 'devLog', 'injuryLog'];
+const PLAYER_OPTIONAL = ['releaseClause', 'promise', 'playLog', 'unhappy', 'unhappyWeeks', 'talkWeek', 'talksBlockedUntil', 'seasonStartAbility', 'ratings', 'career', 'moves', 'honours', 'look', 'studioProfile', 'origin', 'mentorId', 'devLog', 'injuryLog', 'trainFocus'];
 // instructions and playerInstructions: the manager's team and player instructions (before 2026-11-27 they
 // were not saved, so they went back to normal whenever a career was reloaded).
-const CLUB_OPTIONAL = ['captainId', 'unbeatenRun', 'sackedSeason', 'managerName', 'kits', 'instructions', 'playerInstructions', 'academies', 'academyArchive', 'boardroom', 'supporters', 'rivals', 'business', 'affiliates', 'records', 'legends', 'aiManager', 'womensTeam'];
+const CLUB_OPTIONAL = ['captainId', 'unbeatenRun', 'sackedSeason', 'managerName', 'kits', 'instructions', 'playerInstructions', 'academies', 'academyArchive', 'boardroom', 'supporters', 'rivals', 'rivalCand', 'business', 'affiliates', 'legends', 'captains', 'aiManager', 'womensTeam', 'relations'];
 function withOptional(obj, out, keys) {
   for (let i = 0; i < keys.length; i++) {
     const v = obj[keys[i]];
@@ -174,6 +175,7 @@ class Player {
       goals: this.history.goals, assists: this.history.assists, trophies: this.history.trophies,
       studioProfile: this.studioProfile || null,
       foot: preferredFoot(this), heightCm: LOOK.heightAt(LOOK.unpack(this.look ?? 0).heightCm, this.age), born: birthDate(this), origin: this.origin || null,
+      traits: REL.traitsOf(this), mentorId: this.mentorId || null, trainFocus: this.trainFocus || null, devLog: this.devLog || [], injuryLog: (this.injuryLog || []).slice(-12),
     };
   }
 }

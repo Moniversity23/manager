@@ -539,7 +539,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .acad-hero{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 20px;margin-bottom:15px;border-radius:16px;border:1px solid rgba(202,243,107,.25);background:radial-gradient(600px 220px at 85% 120%,rgba(70,124,56,.35),transparent 65%),linear-gradient(112deg,#14251a,#101a13 55%,#17251a)}
 .acad-h1{font-family:var(--fn);font-size:24px;font-weight:800;letter-spacing:.01em;color:#eef5e4}
 .acad-sub{font-size:12px;color:#b8c6b2;max-width:460px;line-height:1.5;margin-top:3px}
-.acad-kpis{display:grid;grid-template-columns:repeat(4,minmax(78px,auto));gap:8px}
+.acad-kpis{display:grid;grid-template-columns:repeat(var(--kn,4),minmax(78px,auto));gap:8px}
 .acad-kpis div{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(221,239,204,.12)}
 .acad-kpis b{font-family:var(--fn);font-size:21px;color:#e6f6c9;line-height:1}
 .acad-kpis span{font-family:var(--fm);font-size:8px;letter-spacing:.08em;color:#9fb09a;text-transform:uppercase}
@@ -593,6 +593,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .pro-facts b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details summary{cursor:pointer;color:var(--dim)}
 @media(max-width:768px){.acad-kpis{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.acad-cols{grid-template-columns:minmax(0,1fr)}.acad-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.acad-pro{flex-wrap:wrap}.acad-pro-a{flex-direction:row;flex-wrap:wrap;width:100%;min-width:0}.acad-pro-a .btn{flex:1}.pro-hero{flex-direction:column;text-align:center}.pro-facts{grid-template-columns:repeat(2,minmax(0,1fr));text-align:left}.acad-card{padding:14px}}
+/* Club, museum, transfer centre (stage 2) */
+.lnk{color:var(--tx);font-weight:600;text-decoration:none}.lnk:hover{color:var(--ac)}
+.biz-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:3px}
+.biz-card{margin-bottom:0}
+.tcab{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tcab-i{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:12px 8px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 35%,var(--bd));background:radial-gradient(120px 80px at 50% 0%,color-mix(in srgb,var(--gold) 14%,transparent),transparent 70%),var(--s2)}
+.tcab-t{font-size:28px;line-height:1}
+.legends{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.legend{display:flex;gap:11px;align-items:center;padding:10px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 30%,var(--bd));background:var(--s2)}
+.legend .pt{border-radius:12px;overflow:hidden;flex:none}
+.stage-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.stage-path span{padding:5px 10px;border-radius:9px;border:1px solid var(--bd);font-size:11px;color:var(--dim)}
+.stage-path span.on{background:var(--ac);border-color:var(--ac);color:#19250f;font-weight:700}
+.stage-path i{color:var(--dim);font-style:normal}
+.rq{padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--bd) 70%,transparent)}
+.rq:last-child{border-bottom:0}
+@media(max-width:768px){.biz-grid{grid-template-columns:minmax(0,1fr)}.legends{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -670,10 +687,10 @@ let STATE = null, SETUP = null, currentSection = 'dash', busy = false, weekEvent
 const NAV = [
   ['dash','🏠','Home'],['inbox','📥','Inbox'],['news','📰','News'],['squad','👥','Squad'],['dressing','🗣','Dressing Room'],['lineup','📋','Lineup'],['tactics','🎯','Tactics'],
   ['fixtures','📅','Fixtures'],['continental','🏆','Continental'],['cup','🎟','Cups'],['international','🌐','International'],
-  ['transfers','💰','Transfers'],['freeagents','🆓','Free agents'],['scouting','🔭','Scouting'],['academy','🎓','Academy'],
-  ['finances','📊','Finances'],['staff','👔','Staff'],['career','💼','Career & Board'],
+  ['transfers','💰','Transfers'],['tcentre','🔁','Transfer centre'],['freeagents','🆓','Free agents'],['scouting','🔭','Scouting'],['academy','🎓','Academy'],
+  ['finances','📊','Finances'],['board','🏛','Boardroom'],['business','🏗','Business'],['fans','📣','Supporters'],['staff','👔','Staff'],['career','💼','Career & Board'],
   ['club2','🏢','Second Club'],['performance','📈','Stats'],['awards','🏅','Awards & Records'],['challenges','🏁','Challenges'],['leagues','🌍','Leagues'],
-  ['history','📚','History'],['studio','🎨','Player Studio'],['saves','💾','Saves'],['settings','⚙️','Settings']
+  ['history','📚','History'],['museum','🏆','Club museum'],['studio','🎨','Player Studio'],['saves','💾','Saves'],['settings','⚙️','Settings']
 ];
 // Preferences live in this browser only (theme, text size, match view mode and speed).
 const PREFS = (() => { try { return JSON.parse(localStorage.getItem('gaffer_prefs') || '{}'); } catch { return {}; } })();
@@ -799,9 +816,9 @@ const HUBS = [
   ['home', '🏠', 'Home', ['dash', 'inbox', 'news']],
   ['team', '👥', 'Team', ['squad', 'lineup', 'tactics', 'dressing', 'academy', 'staff']],
   ['matches', '📅', 'Matches', ['fixtures', 'cup', 'continental', 'international']],
-  ['market', '💰', 'Transfers', ['transfers', 'freeagents', 'scouting']],
-  ['club', '🏢', 'Club', ['finances', 'career', 'club2']],
-  ['world', '🌍', 'World', ['leagues', 'performance', 'awards', 'history', 'challenges']],
+  ['market', '💰', 'Transfers', ['transfers', 'tcentre', 'freeagents', 'scouting']],
+  ['club', '🏢', 'Club', ['finances', 'board', 'business', 'fans', 'career', 'club2']],
+  ['world', '🌍', 'World', ['leagues', 'performance', 'awards', 'history', 'museum', 'challenges']],
   ['game', '⚙️', 'Game', ['studio', 'saves', 'settings']],
 ];
 const NAV_LABEL = Object.fromEntries(NAV.map(([k, i, l]) => [k, [i, l]]));
@@ -867,7 +884,8 @@ function updateTopbar(){
 function renderSection(sec){
   const fns = { dash:rDash, inbox:rInbox, squad:rSquad, lineup:rLineup, tactics:rTactics, fixtures:rFixtures, continental:rContinental, transfers:rTransfers, freeagents:rFreeAgents, academy:rAcademy, finances:rFinances, club2:rClub2, performance:rPerf, leagues:rLeagues, history:rHistory, saves:rSaves,
     cup:rCup, staff:rStaff, career:rCareer, awards:rAwards, settings:rSettings,
-    news:rNews, dressing:rDressing, scouting:rScouting, international:rInternational, challenges:rChallenges };
+    news:rNews, dressing:rDressing, scouting:rScouting, international:rInternational, challenges:rChallenges,
+    board:rBoard, business:rBusiness, fans:rFans, museum:rMuseum, tcentre:rTransferCentre };
   const sc = document.getElementById('sc');
   HUB_LAST[hubOf(sec)[0]] = sec;
   document.body.dataset.sec = sec;
@@ -2354,13 +2372,15 @@ async function showPlayer(id){
     ${Object.keys(a).length ? `<div class="g2" style="margin-bottom:12px;align-items:center"><div style="text-align:center">${radar(a)}</div><div>${Object.entries(a).map(([k, v]) => `<div class="row" style="gap:6px;margin-bottom:5px"><span style="font-family:var(--fm);font-size:9px;color:var(--dim);width:72px">${k.toUpperCase()}</span><span class="mini" style="flex:1;height:8px;margin:0"><span style="width:${v}%;background:${v >= 75 ? '#0fa3a3' : v >= 65 ? '#2e9e4f' : v >= 55 ? '#c79a12' : v >= 45 ? '#b3541e' : '#5a6678'}"></span></span><b style="font-family:var(--fm);font-size:12px;width:30px;text-align:right">${p.fog ? '~' : ''}${v}</b></div>`).join('')}${p.form != null || p.progress ? `<div class="small dim mt8">${p.form != null ? `Form ${rb10(p.form)} ` : ''}${progressTag(p)}</div>` : ''}</div></div>` : '<div class="small dim" style="margin-bottom:12px">Attributes unknown — scout him to see them.</div>'}
     ${extra ? `<div class="small dim" style="margin-bottom:10px">Agent: <b style="color:var(--tx)">${esc(extra.agent.name)}</b> (${esc(extra.agent.style)}) · ${extra.caps} caps${extra.askFee ? ` · asking price ~${money(extra.askFee)}` : ''}${extra.blocked ? ' · <b style="color:var(--rd)">talks blocked</b>' : ''}</div>` : ''}
     <div class="g4" style="margin-bottom:12px">${[['Condition', p.fit + '%'], ['Morale', p.mor], ['Contract', p.contractYears + ' yr'], ['Value', money(p.marketValue)], ['Career apps', p.apps + (p.subApps ? '+' + p.subApps : '')], ['Goals', p.goals], ['Assists', p.assists], ['Wage', money(p.weeklyWage) + '/wk']].map(([l, v]) => `<div class="kpi"><div class="kpi-v" style="font-size:15px">${v}</div><div class="kpi-l">${l}</div></div>`).join('')}</div>
+    ${p.loan && p.loan.option && p.loan.parentClubId !== STATE.clubId && (STATE.squad || []).some(x => x.id === p.id) ? `<div class="banner or small">On loan with an option to buy for ${money(p.loan.option.fee)} — valid until the loan ends. <button class="btn bp bxs" onclick="exerciseOption(${p.id})">Buy him now</button></div>` : ''}
+    ${profileExtras(p)}
     ${playerStatsCard(p)}
     <div id="plHonours"></div>
     <div class="small dim" style="margin-bottom:${p.growth ? 6 : 12}px">Development outlook: <b style="color:var(--tx)">${esc(p.hint)}</b></div>
     ${p.growth ? `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">What drives his development <span class="small dim">× speed of growth</span></div>
       <div class="hs-grid">${p.growth.map(([k, m]) => `<span class="chip" style="cursor:default;${m >= 1.04 ? 'border-color:var(--gr);color:var(--gr)' : m <= 0.96 ? 'border-color:var(--rd);color:var(--rd)' : ''}">${esc(k)} <b>${m >= 1 ? '+' : ''}${Math.round((m - 1) * 100)}%</b></span>`).join('')}</div>
       <div class="small dim mt4">Minutes on the pitch and good form matter most. A strong season can also raise his potential; a young player who barely plays can lose some of it.</div></div>` : ''}
-    ${mine && !p.loan ? `<div class="row" style="margin-bottom:8px"><span class="small dim">Talk:</span>${[['praise', 'Praise'], ['demand', 'Demand more'], ['promise', 'Promise games'], ...(p.wantsOut ? [['stay', 'Persuade to stay']] : [])].map(([k, l]) => `<button class="btn bg bxs" onclick="talkTo(${p.id},'${k}')">${l}</button>`).join('')}</div>` : ''}
+    ${mine && !p.loan ? `<div class="row" style="margin-bottom:8px"><span class="small dim">Talk:</span>${[['praise', 'Praise'], ['criticise', 'Criticise'], ['demand', 'Demand more'], ['promise', 'Promise games'], ...(p.age <= 23 ? [['encourage', 'Encourage']] : []), ...(p.wantsOut || (p.mor ?? 60) < 50 ? [['resolve', 'Clear the air']] : []), ...(p.wantsOut ? [['stay', 'Persuade to stay']] : [])].map(([k, l]) => `<button class="btn bg bxs" onclick="talkTo(${p.id},'${k}')">${l}</button>`).join('')}</div>` : ''}
     <div class="row">${mine && !p.loan ? `<button class="btn bac bsm" onclick="openRenew(${p.id})">Renew</button><button class="btn bo bsm" onclick="listPlayer(${p.id})">${p.listedForSale ? 'Unlist' : 'List for sale'}</button><button class="btn br bsm" onclick="sellPlayer(${p.id})">Sell to best bidder</button><button class="btn bg bsm" onclick="releasePlayer(${p.id})">Release</button><button class="btn bs bsm" onclick="openLoanOut(${p.id})">🔁 Loan out</button>` : ''}
     ${!mine ? `<button class="btn bp bsm" onclick="openBid(${p.id})">${p.fromClubId ? 'Make offer' : 'Sign free agent'}</button>${p.loanAvailable && p.fromClubId ? `<button class="btn bs bsm" onclick="openLoan(${p.id})">Loan</button>` : ''}${p.fog && !(extra && extra.scouting) ? `<button class="btn bs bsm" onclick="scoutPlayer(${p.id})">🔭 Scout</button>` : ''}` : ''}
     <button class="btn bg bsm" onclick="promptRename('player', ${p.id}, '${esc(p.name).replace(/'/g, "\'")}')">Rename</button>
@@ -2385,6 +2405,7 @@ async function loadHonours(id){
   if (!h || !h.ok || !document.getElementById('plHonours')) return;
   const list = h.honours || [];
   box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Honours &amp; awards</div>${list.length ? `<div class="hs-grid">${list.map(x => `<span class="chip" style="cursor:default">${/Golden Ball/.test(x.title) ? '🌟' : /Player of the season|Golden|Young/.test(x.title) ? '🏅' : '🏆'} ${esc(x.title)}${x.comp ? ` · ${esc(x.comp)}` : ''} <b>${x.season}/${String(x.season + 1).slice(-2)}</b></span>`).join('')}</div>` : '<div class="small dim">No honours yet.</div>'}</div>`;
+  box.insertAdjacentHTML('beforeend', careerTable(h));
 }
 async function openRenew(id){ return openTalks(id); }
 async function sellPlayer(id){
@@ -2989,14 +3010,236 @@ function openLoan(id){
   openMo('genMo');
   document.getElementById('genMoContent').innerHTML = `<div class="mo-title">Loan ${esc(p.name)}</div><div class="small dim" style="margin-bottom:10px">Season-long loan from ${esc(p.fromClub)}. You pay the loan fee now and your share of his wage every week; his club pays the rest.</div>
     <div class="card small"><div class="sr"><span>Loan fee</span><b>${money(fee)}</b></div><div class="sr"><span>Your wage share</span><b>${money(share)}/wk of ${money(p.weeklyWage)}</b></div></div>
-    <button class="btn bp fw" onclick="submitLoan(${id},${p.fromClubId},${fee},${share})">Agree loan</button><button class="btn bg fw mt4" onclick="closeMo('genMo')">Cancel</button>`;
+    <label class="row small mt8" style="gap:8px;cursor:pointer"><input type="checkbox" id="loanOpt" style="width:auto"> With an option to buy him later for about ${money(Math.round((p.marketValue || 0) * 1.05 / 1000) * 1000)} (the loan fee is 15% higher)</label>
+    <button class="btn bp fw mt8" onclick="submitLoan(${id},${p.fromClubId},${fee},${share},document.getElementById('loanOpt').checked)">Agree loan</button><button class="btn bg fw mt4" onclick="closeMo('genMo')">Cancel</button>`;
 }
-async function submitLoan(id, fromClubId, loanFee, wageContribution){
-  const r = await post('/api/loan', { playerId: id, fromClubId, loanFee, wageContribution });
-  applyCurrent(r); closeMo('genMo'); notify(r.ok ? `${r.player} joins on loan` : (r.error || 'Loan failed'), r.ok ? 'g' : 'd'); refresh();
+async function submitLoan(id, fromClubId, loanFee, wageContribution, buyOption){
+  const r = await post('/api/loan', { playerId: id, fromClubId, loanFee, wageContribution, buyOption: !!buyOption });
+  applyCurrent(r); closeMo('genMo'); notify(r.ok ? `${r.player} joins on loan${r.option ? ` (option to buy: ${money(r.option)})` : ''}` : (r.error || 'Loan failed'), r.ok ? 'g' : 'd'); refresh();
+}
+async function exerciseOption(id){
+  const p = findPlayer(id); if (!p || !p.loan || !p.loan.option) return;
+  if (!confirm(`Buy ${p.name} for the agreed ${money(p.loan.option.fee)}?`)) return;
+  const r = await post('/api/loan/buy', { playerId: id });
+  applyCurrent(r); closeMo('genMo'); notify(r.ok ? `${r.player} signed permanently (${money(r.fee)})` : (r.error || 'Not possible'), r.ok ? 'g' : 'd'); refresh();
 }
 
 // ── ACADEMY ─────────────────────────────────────────────────────────
+// ── CLUB: Boardroom, Supporters & rivals, Business (src/engine/boardroomEngine.js, supportersEngine.js,
+// businessEngine.js). Every button calls the engine through the API.
+function meterBar(v, col){ return `<span class="mini" style="flex:1;height:8px;margin:0"><span style="width:${clamp100(v)}%;background:${col || (v >= 65 ? 'var(--gr)' : v >= 40 ? 'var(--or)' : 'var(--rd)')}"></span></span>`; }
+function clamp100(v){ return Math.max(0, Math.min(100, Math.round(v || 0))); }
+function heroKpis(list){ return `<div class="acad-kpis" style="--kn:${list.length}">${list.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`; }
+async function clubAct(url, body, done){
+  const r = await post(url, body || {});
+  applyCurrent(r);
+  if (!r.ok) { notify(r.error || 'Not possible', 'w'); return refresh(); }
+  if (done) done(r); else if (r.answer) notify(r.answer, r.granted === false ? 'w' : 'g');
+  refresh();
+  return r;
+}
+function rBoard(){
+  const B = STATE.boardroom; if (!B) return '<div class="card">The boardroom opens with your next season.</div>';
+  const conf = Math.round(STATE.board && typeof STATE.board === 'object' ? (STATE.board.confidence ?? 50) : (STATE.board ?? 50));
+  const obj = (STATE.board && typeof STATE.board === 'object' && STATE.board.objective) || {};
+  const facSel = `<select id="brFac" style="width:auto;padding:4px 6px;font-size:11px"><option value="training">Training ground</option><option value="youth">Youth academy</option><option value="medical">Medical centre</option></select>`;
+  return `<div class="sct">Boardroom <span class="scs">${esc(STATE.club)}</span></div>
+  <div class="acad-hero"><div><div class="acad-h1">The board</div><div class="acad-sub">Owner ${esc(B.owner.name)} (since ${B.owner.since}, ${esc(B.owner.wealthBand.toLowerCase())})${B.owner.restricted ? ' — new investment is frozen' : ''}. The board judges the league target and two more objectives each season, and answers your requests.</div></div>
+    ${heroKpis([[conf, 'Confidence'], [B.mood, 'Board mood'], [B.objectives.filter(o => o.met).length + '/' + B.objectives.length, 'Objectives on track'], [B.history.length, 'Seasons judged']])}</div>
+  <div class="g2"><div>
+    <div class="card"><div class="ch">This season's objectives</div>
+      <div class="sr"><span>🎯 ${esc(obj.text || 'League target')}</span><span class="small dim">League</span></div>
+      ${B.objectives.map(o => `<div class="sr"><span>${o.met ? '✅' : '⏳'} ${esc(o.text)}</span><span class="small dim">${esc((o.by || []).join(', '))}</span></div>`).join('')}
+      <div class="small dim mt8">Each extra objective met adds to the board's confidence at season end; each missed one costs some. Members who care about it remember.</div></div>
+    <div class="card"><div class="ch">Board members ${B.revealed ? '' : '<span class="small dim">— discuss the objectives to learn what each wants</span>'}</div>
+      ${B.members.map(m => `<div class="lbr"><div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="small dim">${esc(m.title)}</span><div class="small">${m.style ? esc(m.style) : '<span class="dim">Priorities unknown</span>'}</div></div><div style="width:120px" class="row">${meterBar(m.satisfaction)}<span class="small" style="width:26px;text-align:right">${m.satisfaction}</span></div></div>`).join('')}</div>
+  </div><div>
+    <div class="card"><div class="ch">Requests</div>
+      ${B.requests.filter(q => q.kind !== 'challenge').map(q => `<div class="lbr"><div style="flex:1;min-width:0"><div>${esc(q.label)}</div>${q.answered ? `<div class="small" style="color:${q.answered.granted ? 'var(--gr)' : 'var(--rd)'}">${q.answered.granted ? 'Granted this season' : esc(q.answered.why || 'Refused')}</div>` : ''}</div>
+        ${q.kind === 'facilities' && !q.answered ? facSel : ''}<button class="btn bs bxs" ${q.answered && q.kind !== 'discuss' ? 'disabled' : ''} onclick="boardRequest('${q.kind}')">${q.kind === 'discuss' ? 'Talk' : 'Ask'}</button></div>`).join('')}
+      ${B.canChallenge ? `<div class="banner or small mt8">You can challenge the board's last refusal once (about ${B.challengeChance}% chance). If it fails, their confidence falls. <button class="btn bo bxs" onclick="boardRequest('challenge')">Challenge</button></div>` : ''}
+      ${B.scoutBonus ? '<div class="small dim mt8">The board pays for an extra scout this season.</div>' : ''}</div>
+    ${B.history.length ? `<div class="card"><div class="ch">Past seasons</div>${B.history.map(h => `<div class="sr"><span>${h.season}/${String(h.season + 1).slice(2)} — ${h.objectives.map(o => `${o.met ? '✅' : '❌'} ${esc(o.text)}`).join(' · ')}</span><span class="small dim">confidence ${h.trust}</span></div>`).join('')}</div>` : ''}
+  </div></div>`;
+}
+async function boardRequest(kind){
+  const type = kind === 'facilities' ? (document.getElementById('brFac') || {}).value : undefined;
+  const r = await post('/api/board/request', { kind, type });
+  applyCurrent(r);
+  if (!r.ok) { notify(r.error || 'Not possible', 'w'); return refresh(); }
+  if (kind === 'discuss' && r.members) { openMo('genMo'); document.getElementById('genMoContent').innerHTML = `<div class="mo-title">🏛 What the board wants</div><div class="small dim" style="margin-bottom:8px">${esc(r.answer)}</div>${r.members.map(m => `<div class="sr"><span><b>${esc(m.name)}</b> <span class="small dim">${esc(m.title)}</span></span><span>${esc(m.style)} · ${m.satisfaction}</span></div>`).join('')}<button class="btn bp fw mt12" onclick="closeMo('genMo')">OK</button>`; }
+  else notify(r.answer, r.granted ? 'g' : 'w');
+  refresh();
+}
+function rFans(){
+  const F = STATE.supporters; if (!F) return '<div class="card">No supporter data yet.</div>';
+  const kindLabel = { local: 'Local rivals', historical: 'Historical rivals', competition: 'Cup rivals', transfer: 'Transfer feud', manager: 'Manager rivalry' };
+  return `<div class="sct">Supporters &amp; rivals</div>
+  <div class="acad-hero"><div><div class="acad-h1">${esc(F.cultureLabel)}</div><div class="acad-sub">${esc(F.cultureText)} What they care about most counts most below.</div></div>
+    ${heroKpis([[F.satisfaction, 'Satisfaction'], [F.approval, 'Approve of you'], [F.fanMood, 'Fan mood'], [`${(F.ticketPrice || 1).toFixed(2)}×`, 'Ticket price']])}</div>
+  <div class="g2"><div>
+    <div class="card"><div class="ch">What the fans think</div>${F.factors.map(f => `<div class="row" style="gap:8px;margin-bottom:6px"><span style="width:130px" class="small">${esc(f.label)}${f.weight >= 1.4 ? ' <span title="matters a lot to these fans">★</span>' : ''}</span>${meterBar(f.value)}<span class="small" style="width:26px;text-align:right">${f.value}</span></div>`).join('')}
+      <div class="row mt8"><span class="small dim">Tickets:</span>${[0.75, 1, 1.25, 1.5].map(m => `<button class="btn ${Math.abs((F.ticketPrice || 1) - m) < 0.01 ? 'bac' : 'bg'} bxs" onclick="clubAct('/api/ticket-price', { mult: ${m} }, () => notify('Ticket prices set to ${m}×', 'i'))">${m}×</button>`).join('')}</div>
+      <div class="small dim mt8">Fan mood moves gates, merchandise and the shirt sponsor. Very unhappy fans protest, and the board listens.</div></div>
+    <div class="card"><div class="ch">On the terraces</div>${F.events.length ? F.events.map(e => `<div class="sr"><span>${esc(e.text)}</span><span class="small dim">${e.season}/${String(e.season + 1).slice(2)} wk ${e.week}</span></div>`).join('') : '<div class="small dim">Nothing yet this season.</div>'}</div>
+  </div><div>
+    <div class="card"><div class="ch">Rivals</div>${F.rivals.map(r => `<div class="lbr"><div style="flex:1;min-width:0"><a href="#" onclick="histGo('club',${r.clubId});return false" style="color:var(--tx);font-weight:600">${esc(r.name)}</a> <span class="small dim">${esc(kindLabel[r.kind] || r.kind)}${r.note && r.note !== kindLabel[r.kind] ? ` · ${esc(r.note)}` : ''}</span><div class="row" style="gap:6px;margin-top:4px">${meterBar(r.intensity, 'var(--rd)')}<span class="small" style="width:34px">${r.intensity}</span></div></div><span class="small">W${r.w} D${r.d} L${r.l}</span></div>`).join('')}
+      <div class="small dim mt8">Finals, title races, play-offs and transfers between clubs create new rivalries; derbies fill the ground.</div></div>
+    ${F.derbies.length ? `<div class="card"><div class="ch">Derbies</div>${F.derbies.map(d => `<div class="sr"><span>${d.res === 'w' ? '✅' : d.res === 'l' ? '❌' : '➖'} ${d.home ? 'vs' : 'at'} ${esc(d.opponent)}</span><b>${esc(d.score)}</b></div>`).join('')}</div>` : ''}
+  </div></div>`;
+}
+function rBusiness(){
+  const Z = STATE.business; if (!Z) return '<div class="card">Not available.</div>';
+  const W = Z.women;
+  const inv = Z.investments.map(i => `<div class="card biz-card"><div class="row" style="justify-content:space-between"><b>${esc(i.name)}</b><span class="acad-pips" aria-label="Level ${i.level} of 3">${[1, 2, 3].map(k => `<i class="${k <= i.level ? 'on' : ''}"></i>`).join('')}</span></div>
+      <div class="small mt4">${i.level ? esc(i.effect) + ` · running costs ${money(i.upkeep)}/wk` : '<span class="dim">Not built</span>'}</div>
+      ${i.next ? `<div class="small dim mt4">Level ${i.level + 1}: ${esc(i.next.effect)} · ${money(i.next.upkeep)}/wk</div><button class="btn bac bxs mt8" onclick="clubAct('/api/business/invest', { key: '${i.key}' }, r => notify('${esc(i.name)}: level ' + r.level + ' (' + money(r.cost) + ')', 'g'))">Build · ${money(i.next.cost)}</button>` : '<div class="small mt8" style="color:var(--gr)">Top level</div>'}</div>`).join('');
+  const naming = Z.namingRights ? `<div class="sr"><span>Stadium: <b>${esc(Z.namingRights.name)}</b></span><span>${money(Z.namingRights.perSeason)}/season · ${Z.namingRights.yearsLeft} yr left</span></div>`
+    : Z.namingOffer ? `<div class="sr"><span>${esc(Z.namingOffer.partner)} offer <b>${money(Z.namingOffer.perSeason)}</b> a season for ${Z.namingOffer.years} years to call the ground "${esc(Z.namingOffer.name)}". The fans will not like it.</span><button class="btn bo bxs" onclick="clubAct('/api/business/naming', {}, r => notify('Stadium renamed ' + r.name, 'g'))">Accept</button></div>` : '';
+  const aff = `${Z.affiliates.map(a => `<div class="lbr"><div style="flex:1;min-width:0">${flagSVG(a.country, 16)} <b>${esc(a.name)}</b> <span class="small dim">${esc(a.country)} · div ${a.division} · ${money(a.fee)}/season since ${a.since}</span>${a.prospect ? `<div class="small">Their best youngster: <a href="#" onclick="showPlayer(${a.prospect.playerId});return false">${esc(a.prospect.name)}</a></div>` : ''}</div><button class="btn bg bxs" onclick="if(confirm('End the partnership?')) clubAct('/api/business/affiliate/end', { clubId: ${a.clubId} }, r => notify('Partnership with ' + r.name + ' ended', 'i'))">End</button></div>`).join('') || '<div class="small dim">No affiliate clubs yet.</div>'}
+    ${Z.affiliateOptions.length ? `<details class="mt8"><summary class="small">Choose an affiliate (${Z.affiliates.length}/${Z.maxAffiliates})</summary>${Z.affiliateOptions.map(o => `<div class="lbr">${flagSVG(o.country, 16)}<div style="flex:1;min-width:0"><b>${esc(o.name)}</b> <span class="small dim">${esc(o.country)} · division ${o.division} · prestige ${o.prestige}</span></div><button class="btn bac bxs" onclick="clubAct('/api/business/affiliate', { clubId: ${o.clubId} }, r => notify('Partnership with ' + r.name + ' (' + money(r.fee) + ' a season)', 'g'))">Partner · ${money(o.fee)}</button></div>`).join('')}</details>` : ''}
+    <div class="small dim mt8">Affiliates take your players on loan and pay their wages, your scouts know their players well, and their best youngster is shown to you every summer.</div>`;
+  const women = W.players ? `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b>${esc(W.name)}</b> <span class="small dim">founded ${W.founded} · level ${W.level} · strength ${W.strength} · wages ${money(W.wages)}/wk + ${money(W.upkeep)}/wk</span></div>${W.upgradeCost ? `<button class="btn bac bxs" onclick="clubAct('/api/business/women/upgrade', {}, r => notify('Women\\'s team: level ' + r.level, 'g'))">Level ${W.level + 1} · ${money(W.upgradeCost)}</button>` : ''}</div>
+      <div class="g2 mt8"><div><table class="st"><thead><tr><th>#</th><th>Club</th><th class="tc">P</th><th class="tc">GD</th><th class="tc">Pts</th></tr></thead><tbody>${W.table.map((t, i) => `<tr class="${t.mine ? 'hlr' : ''}"><td>${i + 1}</td><td>${esc(t.name)}</td><td class="tc">${t.p}</td><td class="tc">${t.gf - t.ga}</td><td class="tc"><b>${t.pts}</b></td></tr>`).join('')}</tbody></table>
+        ${W.results.length ? `<div class="small mt8">${W.results.slice(0, 5).map(r => `${esc(r.home)} ${r.hg}–${r.ag} ${esc(r.away)}`).join('<br>')}</div>` : ''}
+        ${W.history.length ? `<div class="small dim mt8">Past seasons: ${W.history.map(h => `${h.season}: ${h.pos}${h.champion ? ' 🏆' : ''}`).join(' · ')}</div>` : ''}</div>
+      <div><table class="st"><thead><tr><th>Player</th><th class="tc">Pos</th><th class="tc">Age</th><th class="tc">Rtg</th><th class="tc">Yrs</th></tr></thead><tbody>${W.players.map(p => `<tr><td>${esc(p.name)}</td><td class="tc">${esc(p.pos)}</td><td class="tc">${p.age}</td><td class="tc">${p.rating}</td><td class="tc">${p.years}</td></tr>`).join('')}</tbody></table></div></div>`
+    : `<div class="sr"><span>Found a women's team: her own squad, league, contracts and development. ${money(W.cost)} to establish, from ${money(W.upkeep)} a week plus wages.</span><button class="btn bp bxs" onclick="clubAct('/api/business/women', {}, r => notify(r.name + ' founded', 'g'))">Establish</button></div>`;
+  return `<div class="sct">Business &amp; infrastructure</div>
+  <div class="acad-hero"><div><div class="acad-h1">The club as a business</div><div class="acad-sub">Every investment costs money to build and every week to run; each pays back in its own way, and not always. Stadium, training ground, youth academy and medical centre are in Finances.</div></div>
+    ${heroKpis([[money(Z.spent), 'Invested'], [money(Z.clubTv), 'Club TV / wk'], [Z.stadiumReputation, 'Stadium reputation'], [Z.affiliates.length + '/' + Z.maxAffiliates, 'Affiliates'], [W.players ? 'Yes' : 'No', "Women's team"]])}</div>
+  <div class="biz-grid">${inv}</div>
+  <div class="g2"><div class="card"><div class="ch">Naming rights</div>${naming || '<div class="small dim">No offer this season.</div>'}</div><div class="card"><div class="ch">Affiliate clubs</div>${aff}</div></div>
+  <div class="card"><div class="ch">Women's team</div>${women}</div>`;
+}
+// ── WORLD: the club museum (trophy cabinet, Hall of Legends, records, famous matches, squads) ──
+let MUSEUM = null, MUSEUM_SEASON = null;
+function rMuseum(){
+  const id = (MUSEUM && MUSEUM.clubId) || STATE.clubId;
+  if (!MUSEUM || MUSEUM.clubId !== id || MUSEUM.stale) { loadMuseum(id); return '<div class="sct">Club museum</div><div class="card small dim">Opening the archive…</div>'; }
+  const M = MUSEUM, R = M.records;
+  const person = (x, extra) => `<div class="lbr">${x.look ? playerPortrait({ id: x.id, look: x.look, position: x.position, clubId: M.clubId }, 34) : ''}<div style="flex:1;min-width:0"><a href="#" onclick="${x.live ? `showPlayer(${x.id})` : `histGo('player',${x.id})`};return false" style="color:var(--tx);font-weight:600">${esc(x.name)}</a> <span class="small dim">${esc(x.position || '')} · ${x.from}${x.to !== x.from ? `–${String(x.to).slice(2)}` : ''}</span></div><b>${extra}</b></div>`;
+  const table = (title, list, key, fmt) => `<div class="card"><div class="ch">${title}</div>${list.length ? list.map(x => person(x, fmt ? fmt(x) : x[key])).join('') : '<div class="small dim">Nothing recorded yet.</div>'}</div>`;
+  const squad = M.squads.find(s => s.season === MUSEUM_SEASON) || M.squads[0];
+  return `<div class="sct">Club museum <span class="scs">${esc(M.name)}</span></div>
+  <div class="acad-hero"><div><div class="acad-h1">${esc(M.name)}</div><div class="acad-sub">Every trophy, every legend and every record the club has written, kept for ever — after players retire or move on.</div></div>
+    ${heroKpis([[M.counts.league, 'League titles'], [M.counts.cup, 'Cups'], [M.counts.continental, 'Continental'], [M.legends.length, 'Legends']])}</div>
+  <div class="card"><div class="ch">Trophy cabinet</div>${M.cabinet.length ? `<div class="tcab">${M.cabinet.map(t => `<div class="tcab-i"><div class="tcab-t">${t.kind === 'continental' ? '🏆' : t.kind === 'league' ? '🥇' : '🏅'}</div><b>${esc(t.comp)}</b><span class="small dim">${t.seasons.length}× · ${t.seasons.map(s => `${s}/${String(s + 1).slice(2)}`).join(', ')}</span></div>`).join('')}</div>` : '<div class="small dim">The cabinet is waiting for its first trophy.</div>'}
+    ${M.finals.length ? `<div class="small dim mt8">Runners-up: ${M.finals.map(f => `${esc(f.comp)} ${f.season}`).join(' · ')}</div>` : ''}</div>
+  <div class="card"><div class="ch">Hall of Legends</div>${M.legends.length ? `<div class="legends">${M.legends.map(l => `<div class="legend">${l.look ? playerPortrait({ id: l.id, look: l.look, position: l.position, clubId: M.clubId }, 72) : ''}<div><b>${esc(l.name)}</b><div class="small dim">${flagSVG(l.nation, 14)} ${esc(l.position)} · ${l.from}–${l.to}</div><div class="small">${l.apps} games · ${l.goals} goals · ${l.assists} assists${l.trophies ? ` · ${l.trophies} trophies` : ''}</div><div class="small" style="color:var(--gold)">★ ${esc(l.reason)} (inducted ${l.inducted})</div></div></div>`).join('')}</div>` : '<div class="small dim">Legends are inducted for 260 appearances, 100 goals, four trophies in 160 games, a Golden Ball won here, or 200 games as an academy graduate.</div>'}</div>
+  <div class="g2"><div>
+    ${table('All-time top scorers', R.scorers, 'goals')}${table('Most appearances', R.appearances, 'apps')}${table('Most assists', R.assists, 'assists')}
+  </div><div>
+    ${table('Longest-serving', R.longest, 'seasons', x => `${x.seasons} seasons`)}${table('Academy graduates', R.graduates, 'apps', x => `${x.apps} games`)}
+    <div class="card"><div class="ch">Club records</div>
+      ${R.bestFinish ? `<div class="sr"><span>Best finish</span><span>${R.bestFinish.pos}${R.bestFinish.pos === 1 ? ' (champions)' : ''} in ${esc(R.bestFinish.league)}, ${R.bestFinish.season}</span></div>` : ''}
+      ${R.worstFinish ? `<div class="sr"><span>Worst finish</span><span>${R.worstFinish.pos} in ${esc(R.worstFinish.league)}, ${R.worstFinish.season}</span></div>` : ''}
+      ${R.match && R.match.biggestWin ? `<div class="sr"><span>Biggest win</span><span>${esc(R.match.biggestWin.score)} vs ${esc(R.match.biggestWin.opponent)} (${R.match.biggestWin.season})</span></div>` : ''}
+      ${R.match && R.match.heaviestDefeat ? `<div class="sr"><span>Heaviest defeat</span><span>${esc(R.match.heaviestDefeat.score)} vs ${esc(R.match.heaviestDefeat.opponent)} (${R.match.heaviestDefeat.season})</span></div>` : ''}
+      ${R.match && R.match.attendance ? `<div class="sr"><span>Record attendance</span><span>${R.match.attendance.value.toLocaleString('en-US')} vs ${esc(R.match.attendance.opponent)} (${R.match.attendance.season})</span></div>` : ''}
+      ${R.feesPaid[0] ? `<div class="sr"><span>Record signing</span><span>${esc(R.feesPaid[0].name)} ${money(R.feesPaid[0].fee)} from ${esc(R.feesPaid[0].other)} (${R.feesPaid[0].season})</span></div>` : ''}
+      ${R.feesReceived[0] ? `<div class="sr"><span>Record sale</span><span>${esc(R.feesReceived[0].name)} ${money(R.feesReceived[0].fee)} to ${esc(R.feesReceived[0].other)} (${R.feesReceived[0].season})</span></div>` : ''}
+      ${R.richest ? `<div class="sr"><span>Richest season end</span><span>${money(R.richest.balance)} (${R.richest.season})</span></div>` : ''}
+      ${R.poorest ? `<div class="sr"><span>Poorest season end</span><span>${money(R.poorest.balance)} (${R.poorest.season})</span></div>` : ''}
+      ${R.captains.length ? `<div class="sr"><span>Captains</span><span class="small">${R.captains.map(c => `${esc(c.name)} (${c.season})`).join(', ')}</span></div>` : ''}</div>
+  </div></div>
+  ${M.famous.length ? `<div class="card"><div class="ch">Famous matches</div>${M.famous.map(m => `<div class="sr"><span>${m.final ? '🏆 ' : ''}${esc(m.comp)} ${m.season}: vs ${esc(m.opponent)}</span><b>${esc(m.score)}</b></div>`).join('')}</div>` : ''}
+  ${squad ? `<div class="card"><div class="ch">Historic squads <select onchange="MUSEUM_SEASON=Number(this.value);refresh()" style="width:auto;padding:3px 6px;font-size:11px;margin-left:8px">${M.squads.map(s => `<option value="${s.season}" ${s.season === squad.season ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
+    <table class="st"><thead><tr><th>Player</th><th class="tc">Pos</th><th class="tc">Games</th><th class="tc">Goals</th><th class="tc">Avg rating</th></tr></thead><tbody>${squad.players.map(p => `<tr><td>${esc(p.name)}</td><td class="tc">${esc(p.position)}</td><td class="tc">${p.apps}</td><td class="tc">${p.goals}</td><td class="tc">${p.rating ?? '–'}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+async function loadMuseum(id){
+  const r = await api('/api/museum/' + id);
+  if (!r || !r.ok) { MUSEUM = { clubId: id, name: '?', counts: {}, cabinet: [], finals: [], legends: [], records: { scorers: [], appearances: [], assists: [], longest: [], graduates: [], feesPaid: [], feesReceived: [], captains: [] }, famous: [], squads: [] }; }
+  else MUSEUM = r;
+  if (currentSection === 'museum') refresh();
+}
+// ── TRANSFERS: the transfer centre ──
+function rTransferCentre(){
+  const T = STATE.transferCentre; if (!T) return '<div class="card">Not available.</div>';
+  const row = x => `<div class="sr"><span>${esc(x.text)}</span><span class="small dim">${x.season ? `${x.season}/${String(x.season + 1).slice(2)} ` : ''}${x.week != null ? `wk ${x.week}` : ''}</span></div>`;
+  return `<div class="sct">Transfer centre <span class="win-pill ${STATE.transferWindow?.open ? 'win-open' : 'win-closed'}">${esc(STATE.transferWindow?.label || '')}</span></div>
+  <div class="acad-hero"><div><div class="acad-h1">This season's business</div><div class="acad-sub">Your negotiations, the rumours, every confirmed deal and loan, and what it has cost.</div></div>
+    ${heroKpis([[money(T.money.spent), 'Spent'], [money(T.money.received), 'Received'], [money(T.money.net), 'Net'], [T.negotiations.length, 'Talks open']])}</div>
+  <div class="g2"><div>
+    <div class="card"><div class="ch">Your negotiations</div>${T.negotiations.length ? T.negotiations.map(n => `<div class="lbr"><div style="flex:1"><a href="#" onclick="showPlayer(${n.playerId});return false" style="color:var(--tx);font-weight:600">${esc(n.name)}</a> <span class="small dim">${esc(n.kind)} · round ${n.round}</span></div><button class="btn bs bxs" onclick="openTalks(${n.playerId})">Continue</button></div>`).join('') : '<div class="small dim">No talks under way.</div>'}</div>
+    <div class="card"><div class="ch">Scout recommendations <span class="small dim">players your staff know well enough</span></div>${(T.recommendations || []).length ? T.recommendations.map(r => `<div class="lbr"><div style="flex:1;min-width:0"><a href="#" class="lnk" onclick="showPlayer(${r.playerId});return false">${esc(r.name)}</a> <span class="small dim">${esc(r.position)} · ${r.age} · ${esc(r.club)} · ~${r.est}</span><div class="small">${esc(r.label)}: ${esc(r.why)}</div></div></div>`).join('') : '<div class="small dim">Nothing to recommend yet: better scouts, a scouting network or an affiliate club let your staff know more players.</div>'}</div>
+    <div class="card"><div class="ch">Rumours</div>${T.rumours.length ? T.rumours.map(r => `<div class="sr"><span>🗞 ${esc(r.text)}</span>${r.playerId ? `<a href="#" class="small lnk" onclick="showPlayer(${r.playerId});return false">profile</a>` : ''}</div>`).join('') : '<div class="small dim">The papers are quiet.</div>'}</div>
+    <div class="card"><div class="ch">Expiring contracts</div>${(STATE.expiringContracts || []).length ? STATE.expiringContracts.map(p => `<div class="sr"><a href="#" class="lnk" onclick="showPlayer(${p.id});return false">${esc(p.name)}</a><span class="small">${p.age} · ${p.ovr} · ${money(p.weeklyWage)}/wk</span></div>`).join('') : '<div class="small dim">None of your players is in his final year.</div>'}</div>
+  </div><div>
+    <div class="card"><div class="ch">Your deals</div>${T.mine.length ? T.mine.map(row).join('') : '<div class="small dim">No deals yet this season.</div>'}</div>
+    <div class="card"><div class="ch">Loans</div>${T.loans.length ? T.loans.map(row).join('') : '<div class="small dim">No loans.</div>'}</div>
+    <div class="card"><div class="ch">Around the world</div>${T.world.length ? T.world.map(row).join('') : '<div class="small dim">No big deals yet.</div>'}</div>
+  </div></div>`;
+}
+// ── TEAM: relationships and requests (inserted into the Dressing Room) ──
+function relationsCard(){
+  const R = STATE.relations; if (!R) return '';
+  const label = { minutes: 'Wants games', loan: 'Asks for a loan', contract: 'Contract', tactics: 'Captain', mentor: 'Mentorship', facilities: 'Facilities', leave: 'Wants to leave', upset: 'Upset' };
+  return `<div class="card"><div class="ch">Players want a word ${R.requests.length ? `<span class="acad-n">${R.requests.length}</span>` : ''}</div>
+    ${R.requests.length ? R.requests.map(q => `<div class="rq"><div class="small"><b>${esc(label[q.kind] || q.kind)}</b> · ${q.weeksLeft ? `${q.weeksLeft} wk to answer` : 'answer before the next match'}</div><div>${esc(q.text)}</div><div class="row mt4">${q.options.map(o => `<button class="btn ${o.key === q.options[0].key ? 'bac' : 'bg'} bxs" onclick="answerRequest(${q.id},'${o.key}')">${esc(o.label)}</button>`).join('')}</div></div>`).join('') : '<div class="small dim">Nobody is asking for anything right now. Ignored requests are taken as a no.</div>'}
+  </div>
+  <div class="card"><div class="ch">Relationships <span class="small dim">squad unity ${R.unity}/100</span></div>
+    <div class="row" style="gap:8px;margin-bottom:8px">${meterBar(R.unity)}</div>
+    ${R.mentorships.length ? `<div class="small"><b>Mentors:</b> ${R.mentorships.map(m => `${esc(m.mentor)} → ${esc(m.mentee)}`).join(' · ')}</div>` : ''}
+    ${R.friendships.length ? `<div class="small mt4"><b>Friends:</b> ${R.friendships.map(f => `${esc(f.aName)} &amp; ${esc(f.bName)}`).join(' · ')}</div>` : ''}
+    ${R.rivalries.length ? `<div class="small mt4"><b>Rivals for a place:</b> ${R.rivalries.map(f => `${esc(f.aName)} vs ${esc(f.bName)}`).join(' · ')}</div>` : ''}
+    <div class="small dim mt8">Friends cheer each other up and take a sale badly; rivals for a place unsettle the group; a mentor makes a youngster develop faster. Unity feeds team chemistry.</div></div>`;
+}
+async function answerRequest(id, key){
+  const r = await post('/api/request/respond', { id, key });
+  applyCurrent(r);
+  if (!r.ok) { notify(r.error || 'Not possible', 'w'); return refresh(); }
+  notify(r.text, 'i');
+  refresh();
+  if (r.open && r.open.loanOut) openLoanOut(r.open.loanOut);
+  else if (r.open && r.open.renew) openTalks(r.open.renew);
+  else if (r.open && r.open.talk) showPlayer(r.open.talk);
+}
+// ── CAREER: the stage of the manager's career ──
+function careerStageCard(){
+  const S = STATE.careerStage; if (!S) return '';
+  return `<div class="card"><div class="ch">Your career: ${esc(S.name)}</div>
+    <div class="stage-path">${S.order.map(o => `<span class="${o.current ? 'on' : ''}">${esc(o.name)}</span>`).join('<i>›</i>')}</div>
+    <div class="small dim mt8">${esc(S.text)}</div>
+    ${S.goals.map(g => `<div class="sr"><span>${g.done ? '✅' : '⬜'} ${esc(g.text)}</span><span class="small dim">${g.progress ? esc(g.progress) : ''}</span></div>`).join('')}
+    ${STATE.manager && STATE.manager.status !== 'sacked' ? '<div class="row mt8" style="justify-content:flex-end"><button class="btn bg bxs" onclick="resignJob()">Resign from the club</button></div>' : ''}</div>`;
+}
+async function resignJob(){
+  if (!confirm(`Resign from ${STATE.club}? You will need to accept another club's offer to go on.`)) return;
+  const r = await post('/api/resign', {});
+  applyCurrent(r);
+  if (!r.ok) return notify(r.error || 'Not possible', 'w');
+  notify(`You resigned from ${r.club}. ${r.offers} club${r.offers > 1 ? 's want' : ' wants'} to talk to you.`, 'i');
+  navTo('career');
+}
+
+// ── the player profile: facts, traits, development and injuries (with his career and moves below) ──
+function sparkline(vals, labels){
+  const W = 300, H = 74, mn = Math.min(...vals) - 2, mx = Math.max(...vals) + 2;
+  const x = i => 12 + i * (W - 24) / Math.max(1, vals.length - 1), y = v => H - 14 - (v - mn) / Math.max(1, mx - mn) * (H - 28);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Ability at the end of each season"><polyline fill="none" stroke="var(--ac)" stroke-width="2" points="${vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>${vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="var(--ac)"/><text x="${x(i).toFixed(1)}" y="${(y(v) - 6).toFixed(1)}" font-size="9" text-anchor="middle" fill="currentColor">${v}</text><text x="${x(i).toFixed(1)}" y="${H - 2}" font-size="8" text-anchor="middle" fill="currentColor" opacity=".6">${String(labels[i]).slice(2)}</text>`).join('')}</svg>`;
+}
+function profileExtras(p){
+  const born = p.born ? `${esc(p.born)} ${(STATE.season || 2026) - p.age}` : '–';
+  const facts = [['Nation', `${flagSVG(p.nation, 16)} ${esc(p.nation || '')}`], ['Born', born], ['Height', p.heightCm ? `${p.heightCm} cm` : '–'], ['Foot', esc(p.foot || '–')], ['Potential', p.pot != null ? (p.potLo != null && p.fog ? `${p.potLo}–${p.potHi}` : p.pot) : '–'], ['Contract', `${p.contractYears} yr · ${money(p.weeklyWage)}/wk`]];
+  const traits = (p.traits || []).map(t => `<span class="chip chip-s">${esc(t)}</span>`).join('');
+  const dev = p.devLog || [];
+  const inj = (p.injuryLog || []).slice().reverse();
+  const mentor = p.mentorId ? ((STATE.squad || []).find(x => x.id === p.mentorId) || {}).name : null;
+  return `<div class="pro-facts" style="margin:0 0 10px">${facts.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
+    ${traits || p.origin || mentor ? `<div class="hs-grid" style="margin-bottom:10px">${traits}${p.origin && p.origin.kind === 'academy' ? `<span class="chip chip-s">🌍 ${esc(p.origin.country)} academy</span>` : ''}${mentor ? `<span class="chip chip-s">🎓 Mentored by ${esc(mentor)}</span>` : ''}</div>` : ''}
+    ${(STATE.squad || []).concat(STATE.youth || []).some(x => x.id === p.id) ? `<div class="row" style="margin-bottom:10px;gap:8px"><span class="small dim">Individual training</span><select onchange="setTraining(${p.id}, this.value)" style="width:auto;padding:4px 6px;font-size:11px">${[['club', 'Follow the club plan'], ['position', `Key skills of a ${esc(p.position)}`], ['technical', 'Technical'], ['physical', 'Physical'], ['tactical', 'Tactical'], ['mental', 'Mental']].map(([k, l]) => `<option value="${k}" ${(p.trainFocus || 'club') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
+    ${dev.length >= 2 ? `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Development <span class="small dim">ability at each season's end</span></div>${sparkline(dev.map(d => d[1]), dev.map(d => d[0]))}</div>` : ''}
+    ${inj.length ? `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Injury history</div>${inj.map(i => `<div class="sr"><span>${esc(i[2])}</span><span class="small dim">${i[0]}/${String(i[0] + 1).slice(2)} week ${i[1]} · ${i[3]} week${i[3] === 1 ? '' : 's'} out</span></div>`).join('')}</div>` : ''}`;
+}
+async function setTraining(id, focus){ const r = await post('/api/player/train', { playerId: id, focus }); applyCurrent(r); notify(r.ok ? `${r.player}: ${focus === 'club' ? 'follows the club plan' : focus + ' training'}` : (r.error || 'Not possible'), r.ok ? 'i' : 'w'); }
+function careerTable(h){
+  const rows = h.career || [], moves = h.moves || [];
+  if (!rows.length && !moves.length) return '';
+  return `${rows.length ? `<div class="card" style="padding:10px;margin-bottom:12px;overflow-x:auto"><div class="ch" style="margin-bottom:6px">Career, season by season</div><table class="st"><thead><tr><th>Season</th><th>Club</th><th class="tc">Games</th><th class="tc">Goals</th><th class="tc">Assists</th><th class="tc">Rating</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.club)}${r.loan ? ' <span class="small dim">(loan)</span>' : ''}</td><td class="tc">${r.apps}${r.sub ? '+' + r.sub : ''}</td><td class="tc">${r.goals}</td><td class="tc">${r.assists}</td><td class="tc">${r.rating ?? '–'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${moves.length ? `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Club history</div>${moves.map(m => `<div class="sr"><span>${esc(m.label)}: ${esc(m.from)} → ${esc(m.to)}</span><span class="small dim">${m.fee ? money(m.fee) + ' · ' : ''}${m.season}/${String(m.season + 1).slice(2)}</span></div>`).join('')}</div>` : ''}`;
+}
+
 // ── ACADEMY: the club's own youth squad and its foreign academy network ──
 // (src/engine/academyEngine.js). Every button here calls the engine: establishing, upgrading,
 // budgets, closing, and signing, monitoring or letting go of prospects.
@@ -3521,9 +3764,9 @@ function rCareer(){
   const conf = b.confidence ?? STATE.board;
   const col = conf >= 60 ? 'var(--gr)' : conf >= 30 ? 'var(--or)' : 'var(--rd)';
   return `<div class="sct">Career & Board</div>
-  ${b.status === 'sacked' ? '<div class="banner red"><b style="color:var(--rd)">You have been sacked.</b> Pick one of the offers below to continue your career.</div>' : ''}
+  ${b.status === 'sacked' ? (STATE.manager && STATE.manager.resigned ? '<div class="banner or"><b>You resigned.</b> Pick one of the offers below to continue your career.</div>' : '<div class="banner red"><b style="color:var(--rd)">You have been sacked.</b> Pick one of the offers below to continue your career.</div>') : ''}
   <div class="g2"><div>
-    <div class="card"><div class="ch">Board</div>
+    ${careerStageCard()}<div class="card"><div class="ch">Board</div>
       <div class="sr"><span>Objective</span><b>${esc(o.text || '—')}</b></div>
       <div class="sr"><span>Your squad ranks</span><span>${o.strengthRank ? ordinal(o.strengthRank) + ' of 15 by strength' : '—'}</span></div>
       <div class="sr"><span>Confidence</span><b style="color:${col}">${conf}/100</b></div>
@@ -3891,6 +4134,7 @@ function rDressing(){
   </div><div>
     <div class="card"><div class="ch">Team talk this week</div>${dr.teamTalkDone ? '<div class="small dim">Done for this week.</div>' : `<div class="row">${[['motivate', 'Motivate', 'Lifts most players'], ['calm', 'Calm', 'Settles unhappy players'], ['demand', 'Demand more', 'Tough characters love it; the temperamental do not']].map(([k, l, d]) => `<button class="btn bs bsm" title="${d}" onclick="teamTalkDo('${k}')">${l}</button>`).join('')}</div>`}</div>
   </div></div>
+  <div class="g2">${relationsCard()}</div>
   <div class="card" style="overflow-x:auto;padding:0"><table class="st" style="min-width:760px"><thead><tr><th>PLAYER</th><th class="tc">MORALE</th><th>ROLE</th><th class="tc">PLAYING TIME</th><th>ISSUES</th><th>TALK</th></tr></thead><tbody>
   ${dr.players.map(p => `<tr><td><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> <span class="small dim">${esc(p.position)} · ${esc(p.personality)}</span></td>
     <td class="tc"><b style="color:${p.morale >= 65 ? 'var(--gr)' : p.morale >= 45 ? 'var(--or)' : 'var(--rd)'}">${p.morale}</b></td>

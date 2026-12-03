@@ -7,6 +7,7 @@
 
 const { clamp } = require('../utils');
 const { weeklyStaffWages } = require('./staffEngine');
+const BFX = require('./businessEffects');
 
 const TV_PER_SEASON = [1_600_000, 1_000_000, 750_000, 450_000];
 const TICKET_PRICE = [24, 16, 12, 9];
@@ -38,7 +39,7 @@ function openPeriod(club, season, week, detailed) {
 function sponsorValue(club, econ = 1) {
   const d = divIdx(club.division), divMult = Math.max(0.15, 1 / (d + 1));
   const fans = 0.85 + clamp(club.fanMood ?? 50, 0, 100) / 330;                       // 0.85 … 1.15
-  const v = 300_000 * divMult * (1 + clamp(club.prestige || 50, 1, 99) / 60) * fans * econ;
+  const v = 300_000 * divMult * (1 + clamp(club.prestige || 50, 1, 99) / 60) * fans * econ * BFX.sponsorFactor(club);
   return Math.round(clamp(v, 25_000, SPONSOR_CAP[d]) / 1000) * 1000;
 }
 
@@ -108,7 +109,7 @@ function weeklyPostings(club, ctx) {
   post(club, 'TV money', TV_PER_SEASON[d] / WEEKS * econ, `Division ${club.division} broadcast share`);
   // 30% of a signed shirt deal is paid up front (sponsorAdvance); the rest arrives weekly.
   post(club, 'Sponsorship', Math.max(0, (club.finance.sponsorship || 0) - (club.finance.sponsorAdvance || 0)) / WEEKS * econ, 'Sponsor instalment');
-  post(club, 'Merchandise', club.prestige * 12_000 / WEEKS * econ * clamp(club.fanMood / 60, 0.5, 1.5), 'Club shop');
+  post(club, 'Merchandise', club.prestige * 12_000 / WEEKS * econ * clamp(club.fanMood / 60, 0.5, 1.5) * BFX.merchFactor(club), 'Club shop');
   post(club, 'Player wages', -weeklyWageBill(club), `${club.squad.length + club.youth.length} players`);
   const loanShare = ctx.loanedOut ? loanedOutWageShare(club, ctx.loanedOut) : 0;
   if (loanShare) post(club, 'Player wages', -loanShare, 'Share of wages for players out on loan');
@@ -132,7 +133,7 @@ function gateReceipts(home, away, ctx) {
   const fill = clamp((0.3 + home.fanMood / 220 + home.prestige / 260 + (away ? away.prestige : 30) / 700) * (1 - 0.4 * (mult - 1)), 0.1, 1);
   const attendance = Math.round(capacity * fill);
   const price = TICKET_PRICE[d] * (1 + home.prestige / 150) * (ctx.econ || 1) * mult;
-  post(home, 'Gate receipts', attendance * price, `${attendance.toLocaleString('en-US')} fans vs ${away ? away.name : 'opponent'} @ $${price.toFixed(0)}`);
+  post(home, 'Gate receipts', attendance * price * BFX.gateFactor(home), `${attendance.toLocaleString('en-US')} fans vs ${away ? away.name : 'opponent'} @ $${price.toFixed(0)}`);
   return attendance;
 }
 
@@ -142,7 +143,7 @@ function gateEstimate(home, ctx) {
   const capacity = Math.max(500, Math.round(home.facilities.stadium || 1000));
   const mult = clamp(home.ticketPrice || 1, 0.5, 2);
   const fill = clamp((0.3 + home.fanMood / 220 + home.prestige / 260 + 30 / 700) * (1 - 0.4 * (mult - 1)), 0.1, 1);
-  return Math.round(capacity * fill) * TICKET_PRICE[d] * (1 + home.prestige / 150) * (ctx.econ || 1) * mult;
+  return Math.round(capacity * fill) * TICKET_PRICE[d] * (1 + home.prestige / 150) * (ctx.econ || 1) * mult * BFX.gateFactor(home);
 }
 
 function prizeMoney(club, position, leagueSize, ctx) {

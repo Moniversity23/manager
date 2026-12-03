@@ -241,7 +241,8 @@ function createApi({ store, stateHash, randomSeed, log = console, now = () => ne
   const read = (fn) => async (m, body, query) => fn(body, m, query);
 
   route('POST', '/api/transfer', action(b => world.buyPlayer(b.playerId, b.fromClubId || null, b.fee || 0)), { world: true });
-  route('POST', '/api/loan', action(b => world.loanIn(b.playerId, b.fromClubId, b.loanFee, b.wageContribution)), { world: true });
+  route('POST', '/api/loan', action(b => world.loanIn(b.playerId, b.fromClubId, b.loanFee, b.wageContribution, !!b.buyOption)), { world: true });
+  route('POST', '/api/loan/buy', action(b => world.exerciseOption(b.playerId)), { world: true });
   route('GET', /^\/api\/loan-out\/(\d+)$/, read((b, m) => world.loanOutOptions(Number(m[1]))), { world: true });
   route('POST', '/api/loan-out', action(b => world.loanOut(Number(b.playerId), Number(b.clubId))), { world: true });
   route('POST', '/api/loan-recall', action(b => world.recallLoan(Number(b.playerId))), { world: true });
@@ -263,6 +264,19 @@ function createApi({ store, stateHash, randomSeed, log = console, now = () => ne
   route('POST', '/api/list-player', action(b => world.toggleListed(b.playerId)), { world: true });
   route('POST', '/api/upgrade', action(b => world.upgradeFacility(b.facility)), { world: true });
   route('POST', '/api/promote-youth', action(b => world.promoteYouthPlayer(b.playerId)), { world: true });
+  // The boardroom, players' requests, the business, the museum, AI managers (stage 2)
+  route('POST', '/api/board/request', action(b => world.boardRequest(b.kind, { type: b.type })), { world: true });
+  route('POST', '/api/request/respond', action(b => world.respondRequest(b.id, b.key)), { world: true });
+  route('POST', '/api/business/invest', action(b => world.invest(b.key)), { world: true });
+  route('POST', '/api/business/naming', action(() => world.acceptNaming()), { world: true });
+  route('POST', '/api/business/affiliate', action(b => world.addAffiliate(b.clubId)), { world: true });
+  route('POST', '/api/business/affiliate/end', action(b => world.endAffiliate(b.clubId)), { world: true });
+  route('POST', '/api/business/women', action(() => world.establishWomen()), { world: true });
+  route('POST', '/api/business/women/upgrade', action(() => world.upgradeWomen()), { world: true });
+  route('POST', '/api/resign', action(() => world.resign()), { world: true });
+  route('POST', '/api/player/train', action(b => world.setPlayerTraining(b.playerId, b.focus)), { world: true });
+  route('GET', /^\/api\/museum\/(\d+)$/, read((b, m) => world.museum(Number(m[1]))), { world: true });
+  route('GET', /^\/api\/manager\/(\d+)$/, read((b, m) => world.aiManagerView(Number(m[1]))), { world: true });
   // Foreign academies (src/engine/academyEngine.js)
   route('POST', '/api/academy/establish', action(b => world.establishAcademy(b.country)), { world: true });
   route('POST', '/api/academy/upgrade', action(b => world.upgradeAcademy(b.academyId)), { world: true });
