@@ -2027,15 +2027,16 @@ async function makePost(renderer, scene, camera, { night = false, bloom = true, 
   const grade = new ShaderPass(GRADE_SHADER);
   Object.assign(grade.uniforms.uCon, { value: night ? 0.22 : 0.18 }); grade.uniforms.uWarm.value = night ? 0.45 : 1; grade.uniforms.uVig.value = night ? 0.4 : 0.3; grade.uniforms.uSat.value = night ? 1.04 : 1.08;
   composer.addPass(grade);
-  let w = 0, h = 0;
+  let w = 0, h = 0, scale = 1;
+  const fit = () => {
+    // At most about 2 megapixels in the HDR buffers (a 1080p picture): a high-DPI laptop or a 4K
+    // screen would otherwise need hundreds of MB for them; the grade upscales to the canvas.
+    composer.setPixelRatio(Math.min(pixelRatio * scale, Math.sqrt(2.1e6 / Math.max(1, w * h)))); composer.setSize(w, h);
+  };
   return {
     on: true, glow,
-    setSize(cw, ch) {
-      if (cw === w && ch === h) return; w = cw; h = ch;
-      // At most about 2 megapixels in the HDR buffers (a 1080p picture): a high-DPI laptop or a 4K
-      // screen would otherwise need hundreds of MB for them; the grade upscales to the canvas.
-      composer.setPixelRatio(Math.min(pixelRatio, Math.sqrt(2.1e6 / Math.max(1, cw * ch)))); composer.setSize(cw, ch);
-    },
+    setSize(cw, ch) { if (cw === w && ch === h) return; w = cw; h = ch; fit(); },
+    setScale(k) { if (k === scale) return; scale = k; if (w && h) fit(); },
     render() { composer.render(); },
     dropBloom() { if (glow && glow.enabled) { glow.enabled = false; return true; } return false; },
     dispose() { try { composer.dispose(); if (glow) glow.dispose(); grade.material.dispose(); } catch { /* already gone */ } },
@@ -2283,7 +2284,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
     if (renderer.__owner === self && renderer.domElement.parentNode === container) return;
     renderer.__owner = self;
     if (renderer.domElement.parentNode !== container) container.prepend(renderer.domElement);
-    renderer.setPixelRatio(pixelRatio); renderer.shadowMap.enabled = shadows; renderer.shadowMap.needsUpdate = true;
+    renderer.setPixelRatio(pixelRatio * gov.scale); renderer.shadowMap.enabled = shadows; renderer.shadowMap.needsUpdate = true;
     resize();
   }
   resize();
@@ -2344,7 +2345,33 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   const wrap = d => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
   const turn = (u, want, k) => { const step = wrap(want - u.face) * Math.min(1, k); u.face += step; return step; };
   let lastNow = 0, lastStrike = null, lastCel = null, lastSimT = null;
-  const refPos = { x: -6, z: 8 }, perf = { ema: 0, n: 0 };
+  const refPos = { x: -6, z: 8 };
+  // Frame-time governor ("auto" quality): holds the frame rate (60 on a computer, 30 on a phone) by
+  // drawing fewer pixels when the graphics cannot keep up, and more again when they can. Step by
+  // step: resolution to three quarters, then no bloom, then resolution to the floor, then (still
+  // over 50 ms a frame) no post-processing. A frame whose main-thread work alone takes most of it is
+  // not helped by fewer pixels, so nothing changes then. ema: frame interval, cpu: main-thread time.
+  const gov = { on: quality === 'auto', scale: 1, ema: 0, cpu: 0, n: 0, at: 0, steps: [], target: weak ? 1000 / 30 : 1000 / 58, min: weak ? 0.6 : 0.65 };
+  function setScale(k) {
+    gov.scale = Math.round(k * 1000) / 1000;
+    renderer.setPixelRatio(pixelRatio * gov.scale);
+    if (post && post.setScale) post.setScale(gov.scale);
+  }
+  function govern(now) {
+    // Decide on at least 2 s and 20 frames since the last change (a slow device still gets there soon).
+    if (!gov.on || gov.n < 20 || now - gov.at < 2000) return;
+    const slow = gov.ema > gov.target * 1.18, fast = gov.ema < gov.target * 0.72, cpuBound = gov.cpu > gov.ema * 0.7;
+    let did = null;
+    if (slow && !cpuBound) {
+      if (gov.scale > 0.76) { setScale(Math.max(0.75, gov.scale * 0.87)); did = 'scale ' + gov.scale; }
+      else if (post && post.on && post.glow && post.glow.enabled) { post.dropBloom(); did = 'bloom off'; }
+      else if (gov.scale > gov.min + 0.005) { setScale(Math.max(gov.min, gov.scale * 0.87)); did = 'scale ' + gov.scale; }
+      // Last resort, under 20 fps at the floor: drawing straight to the screen recompiles every shader
+      // once (a hitch of a second or more), so only when the frame rate is that poor.
+      else if (post && post.on && gov.ema > 50) { post.on = false; did = 'post off'; }
+    } else if (fast && gov.scale < 1 && now - gov.at > 5000) { setScale(Math.min(1, gov.scale * 1.1)); did = 'scale ' + gov.scale; }
+    if (did) { gov.steps.push(did); gov.at = now; gov.n = 0; gov.ema = 0; gov.cpu = 0; if (globalThis.__m3dDebug) console.log('frame governor:', did); }
+  }
 
   return {
     render(v, now) {
@@ -2352,12 +2379,10 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       ensurePlayers(v);
       const t = now / 1000, sim = v.sim || {};
       const lensK = (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(18))) ** 2;   // a long lens makes far players look near
-      // On "auto", a device that cannot keep up gives up bloom, then the whole post-processing chain.
-      if (post && post.on && quality === 'auto' && lastNow) {
-        const ms = now - lastNow;
-        if (ms > 0 && ms < 400) { perf.ema = perf.ema ? perf.ema * 0.95 + ms * 0.05 : ms; perf.n++; }
-        if (perf.n > 120 && perf.ema > 40) { if (!post.dropBloom()) post.on = false; perf.n = 0; perf.ema = 0; if (globalThis.__m3dDebug) console.log('post-processing reduced', post.on ? 'bloom off' : 'off'); }
-      }
+      // (a gap of over 1.5 s is the tab in the background or a pause, not drawing)
+      if (lastNow) { const ms = now - lastNow; if (ms > 0 && ms < 1500) { gov.ema = gov.ema ? gov.ema * 0.94 + ms * 0.06 : ms; gov.n++; } }
+      govern(now);
+      renderer.info.autoReset = false; renderer.info.reset();          // count the whole frame (scene and post passes)
       const dt = lastNow ? Math.min(0.1, Math.max(0.001, (now - lastNow) / 1000)) : 0.016; lastNow = now;
       const simRate = lastSimT == null ? 1 : Math.max(0.3, Math.min(3, (sim.t - lastSimT) / dt));
       const frozen = sim.t === lastSimT; lastSimT = sim.t;                 // paused: hold the pose
@@ -2674,6 +2699,14 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       camera.lookAt(look);
       if (sim.net && v.introT == null) { const age = sim.t - sim.net.t0; if (age < 0.55) { const k = (1 - age / 0.55) * 0.3; camera.position.y += Math.sin(age * 46) * k; camera.position.x += Math.cos(age * 39) * k * 0.6; } }
       if (!globalThis.__noDraw) { if (post && post.on) post.render(); else renderer.render(scene, camera); }   // (a test hook skips the drawing, keeping everything else)
+      const cpu = performance.now() - now;                              // this frame's main-thread work so far (rAF time to here)
+      if (cpu > 0 && cpu < 1500) gov.cpu = gov.cpu ? gov.cpu * 0.94 + cpu * 0.06 : cpu;
+    },
+    // The frame monitor: frame interval and main-thread time (ms, smoothed), the resolution scale the
+    // governor has chosen, what post-processing is on, and the last frame's draw calls and triangles.
+    stats() {
+      return { fps: gov.ema ? Math.round(1000 / gov.ema) : 0, ms: +gov.ema.toFixed(1), cpu: +gov.cpu.toFixed(1), scale: gov.scale, px: +(pixelRatio * gov.scale).toFixed(2),
+        post: !post ? 'none' : !post.on ? 'off' : post.glow && post.glow.enabled ? 'bloom + grade' : 'grade', calls: renderer.info.render.calls, tris: renderer.info.render.triangles, steps: gov.steps.slice(), auto: gov.on };
     },
     // Builds the players and compiles every shader before the first frame is shown.
     async prepare(v, { textures = true } = {}) {

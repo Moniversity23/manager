@@ -72,6 +72,9 @@ html[data-size="large"]{font-size:16px}
 .mv-lt .lt-c{display:inline-block;width:10px;height:14px;border-radius:2px;background:#ffd21f;box-shadow:0 1px 2px rgba(0,0,0,.4)}.mv-lt .lt-c.r{background:#e3262f}
 .mv-lt .lt-in,.mv-lt .lt-out{display:flex;align-items:baseline;gap:6px;font-family:var(--fn);font-size:18px;font-weight:900;line-height:1.3;white-space:nowrap}
 .mv-lt .lt-in b{color:#3ee07a}.mv-lt .lt-out b{color:#ff5a5f}.mv-lt .lt-out{opacity:.85;font-size:16px}
+.mv-perf{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:none;padding:3px 9px;border-radius:6px;background:rgba(0,0,0,.66);color:#bfffd0;font:600 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap;pointer-events:none}
+.mv-perf.on{display:block}.mv-perf b{color:#fff}.mv-perf .bad{color:#ff8a80}
+@media(max-width:700px){.mv-perf{top:42px;max-width:calc(100% - 16px);white-space:normal;text-align:center;font-size:10px}}
 .mv3d.lt-narrow .mv-radar,.mv3d.lt-narrow .mv-cap{opacity:0!important}
 .mv-xi{position:absolute;inset:0;z-index:5;pointer-events:none}
 .xi-card{position:absolute;top:50%;width:min(44%,330px);max-height:calc(100% - 16px);display:flex;flex-direction:column;gap:5px;padding:9px 11px 11px;border-radius:12px;background:rgba(7,11,22,.86);border-top:4px solid var(--k);box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .4s,transform .55s cubic-bezier(.2,.9,.3,1)}
@@ -1232,6 +1235,15 @@ function showHalfCard(v){
   void el.offsetWidth; el.classList.add('on');
   return true;
 }
+// The frame monitor (key P, or Settings): the 3D view's own numbers, twice a second.
+function perfHud(v, force){
+  const el = document.getElementById('mvPerf'); if (!el || !v || !v.three || !v.three.stats) return;
+  el.classList.toggle('on', !!PREFS.perfHud);
+  if (!PREFS.perfHud) return;
+  const now = performance.now(); if (!force && now - (v.perfAt || 0) < 500) return; v.perfAt = now;
+  const st = v.three.stats(), slow = st.fps && st.fps < (matchMedia('(pointer: coarse)').matches ? 28 : 50);
+  el.innerHTML = `<b class="${slow ? 'bad' : ''}">${st.fps} fps</b> · ${Math.round(st.ms)} ms (main ${Math.round(st.cpu)}) · res ${Math.round(st.scale * 100)}% (${st.px}×) · post ${esc(st.post)} · ${st.calls} calls · ${Math.round(st.tris / 1000)}k tris${st.auto ? '' : ' · fixed quality'}`;
+}
 function htContinue(){ const v = VIEW; if (v && v.htFinish) { clearTimeout(v.htTimer); const f = v.htFinish; v.htFinish = null; f(); } }
 function showIntroCard(v){
   const el = document.getElementById('mvIntro'); if (!el) return;
@@ -1357,7 +1369,7 @@ function playHalf(match, fromMin, toMin, done){
   document.getElementById('genMoContent').innerHTML = `
     <div class="small dim" style="text-align:center">${esc(m.compName || '')}</div>
     <div class="mv-bar"><div class="mv-score" id="mvScore"></div><div class="mv-clock" id="mvClock"></div></div>
-    ${mode === 'commentary' ? '<div class="mv-log" id="mvLog"><div class="small dim" style="padding:6px 2px">Live commentary</div></div>' : use3d ? `<div class="mv3d" id="mv3d" onclick="skipCinema()"><div class="mv-flash" id="mvFlash">GOAL!</div><div class="mv-label" id="mvLabel"></div><div class="mv-cam"><button id="mvCamBtn" onclick="event.stopPropagation();cycleCam()">🎥 TV</button><button onclick="event.stopPropagation();toggleFull()" title="Full screen" aria-label="Full screen">⛶</button></div><div class="mv-bug" id="mvBug"></div><canvas class="mv-radar" id="mvRadar" width="168" height="108"></canvas><div class="mv-replay" id="mvReplay">REPLAY</div><div class="mv-cap" id="mvCap"></div><div class="mv-intro" id="mvIntro"></div><div class="mv-xi" id="mvXI"></div><div class="mv-lt" id="mvLT"></div><div class="mv-ht" id="mvHT" onclick="event.stopPropagation();htContinue()"></div><div class="mv-prep" id="mvPrep">Preparing the stadium…</div></div>` : '<div class="mv-wrap"><canvas class="mv-canvas" id="mvCanvas" width="680" height="420"></canvas><div class="mv-cap" id="mvCap"></div><div class="mv-lt" id="mvLT"></div><div class="mv-ht" id="mvHT" onclick="event.stopPropagation();htContinue()"></div></div>'}
+    ${mode === 'commentary' ? '<div class="mv-log" id="mvLog"><div class="small dim" style="padding:6px 2px">Live commentary</div></div>' : use3d ? `<div class="mv3d" id="mv3d" onclick="skipCinema()"><div class="mv-flash" id="mvFlash">GOAL!</div><div class="mv-label" id="mvLabel"></div><div class="mv-cam"><button id="mvCamBtn" onclick="event.stopPropagation();cycleCam()">🎥 TV</button><button onclick="event.stopPropagation();toggleFull()" title="Full screen" aria-label="Full screen">⛶</button></div><div class="mv-bug" id="mvBug"></div><canvas class="mv-radar" id="mvRadar" width="168" height="108"></canvas><div class="mv-replay" id="mvReplay">REPLAY</div><div class="mv-cap" id="mvCap"></div><div class="mv-intro" id="mvIntro"></div><div class="mv-xi" id="mvXI"></div><div class="mv-lt" id="mvLT"></div><div class="mv-perf" id="mvPerf"></div><div class="mv-ht" id="mvHT" onclick="event.stopPropagation();htContinue()"></div><div class="mv-prep" id="mvPrep">Preparing the stadium…</div></div>` : '<div class="mv-wrap"><canvas class="mv-canvas" id="mvCanvas" width="680" height="420"></canvas><div class="mv-cap" id="mvCap"></div><div class="mv-lt" id="mvLT"></div><div class="mv-ht" id="mvHT" onclick="event.stopPropagation();htContinue()"></div></div>'}
     <div class="row mt8 mv-ctl">${[1, 2, 4, 8].map(s => `<button class="btn bsm ${((PREFS.speed || 2) === s) ? 'bact' : 'bg'}" onclick="setSpeed(${s})">${s}×</button>`).join('')}
       <button class="btn bsm bg" id="mvPause" onclick="togglePause()" title="Pause to change tactics, shape and players (Space)">⏸ Pause</button>
       <select onchange="PREFS.viewMode=this.value;savePrefs()" style="width:auto;padding:4px 6px;font-size:11px">${VIEW_MODES.map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -1577,7 +1589,7 @@ function viewTick(now){
   const clock = document.getElementById('mvClock'); if (clock) clock.textContent = `${Math.floor(v.minute)}'`;
   if (v.m.tl && Math.floor(v.minute) !== v.statsMin) { v.statsMin = Math.floor(v.minute); statsRender(); tlMoveCommentary(v); }
   stepPositions(now, v.paused ? 0 : dt);
-  if (v.three) { recFrame(v); v.three.render(v, now); hudRender(v); } else drawPitch(now);
+  if (v.three) { recFrame(v); v.three.render(v, now); hudRender(v); perfHud(v); } else drawPitch(now);
   if (v.minute >= v.to && !(v.hold > 0)) {
     v.finished = true;
     const done = v.done;
@@ -4297,6 +4309,7 @@ function rSettings(){
       <label class="lbl">Match view</label><select onchange="PREFS.viewMode=this.value;savePrefs()">${VIEW_MODES.map(([v, l]) => `<option value="${v}" ${(PREFS.viewMode || '3d') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">3D match presentation</label><select onchange="PREFS.cinema=this.value==='cinema';savePrefs()">${[['cinema', 'Cinema — the match fills the screen like a TV broadcast'], ['window', 'Window — the match in a panel with the stats below']].map(([k, l]) => `<option value="${k}" ${(PREFS.cinema !== false ? 'cinema' : 'window') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">3D graphics quality</label><select onchange="PREFS.gfx=this.value;savePrefs()">${[['auto', 'Automatic (decides from your device)'], ['low', 'Low — smoothest on older phones'], ['high', 'High — sharper, with shadows, glow and the TV grade']].map(([k, l]) => `<option value="${k}" ${(PREFS.gfx || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="lbl mt12">Frame rate on screen (3D match)</label><select onchange="PREFS.perfHud=this.value==='on';savePrefs()">${[['off', 'Hidden'], ['on', 'Shown — frames per second, frame time, resolution and draw calls (key P)']].map(([k, l]) => `<option value="${k}" ${(PREFS.perfHud ? 'on' : 'off') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">3D weather</label><select onchange="PREFS.weather=this.value;savePrefs()">${[['on', 'Changes by fixture — rain, wind, and snow in winter'], ['off', 'Always dry and calm']].map(([k, l]) => `<option value="${k}" ${(PREFS.weather || 'on') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">Close-ups and portraits (player cards, award ceremonies, Player Studio)</label><select onchange="PREFS.realBodies=this.value==='on';savePrefs();renderSection('settings')">${[['on', 'Athletes — his own face, build, hair and beard; portraits rendered from him (about 2 MB, loaded once)'], ['off', 'Classic figures and drawn portraits — nothing extra to load']].map(([k, l]) => `<option value="${k}" ${(PREFS.realBodies !== false ? 'on' : 'off') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">Portrait style</label><select onchange="PREFS.portraitStyle=this.value;savePrefs();renderSection('settings')">${[['studio', 'Studio — a dark backdrop with a touch of his club colours'], ['light', 'Headshot — a light grey backdrop, like official club photos']].map(([k, l]) => `<option value="${k}" ${portraitStyle() === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -4755,6 +4768,7 @@ function onKey(e){
     else if (k === 's' && cineBox()) toggleSide();
     else if (k === 'v' && document.getElementById('mv3d')) toggleCinema();
     else if (k === 'x') toggleSound();
+    else if (k === 'p' && document.getElementById('mv3d')) { PREFS.perfHud = !PREFS.perfHud; savePrefs(); perfHud(VIEW, true); }
     return;
   }
   if (moOpen) return;

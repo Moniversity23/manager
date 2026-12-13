@@ -1157,6 +1157,33 @@ And the world field `managers`. A save made before this section loads with none 
 * **Checked:** headless Chrome at 1280×720 and on a 390×844 phone (portrait): line-ups, lower
   thirds and the half-time card fit the picture.
 
+## Frame-time governor and frame monitor (2026-12-13)
+* **Before:** on "Automatic" graphics, a device averaging over 40 ms a frame lost bloom, then all
+  post-processing. Nothing changed the resolution, and there was no way to see the frame rate.
+* **Change** (`public/match3d.js` `govern`, `stats`; `public/index.html` `perfHud`):
+  * **Governor** ("Automatic" only): it aims for 60 fps on a computer and 30 on a phone. When frames
+    take too long and the main thread is not the cause, it steps down, at most once every 2 s:
+    resolution to 87% then 75%, then bloom off, then resolution to the floor (65% on a computer,
+    60% on a phone), and last, only below 20 fps, post-processing off (that recompiles every
+    shader once, a hitch of a second or more). After 5 s of frames well under the target the
+    resolution goes back up 10% at a time. "High" and "Low" stay fixed, as chosen.
+  * **Frame monitor:** key **P** or Settings → "Frame rate on screen" shows frames per second, frame
+    time and main-thread time, the resolution scale, what post-processing is on, and the frame's
+    draw calls and triangles. On a phone it wraps under the score bug.
+* **Measured** (headless Chrome with SwiftShader, which draws on the CPU, so the absolute numbers
+  are far slower than any real GPU; the ratios are what matter):
+  * 1280×720, Automatic: about 545 ms a frame at full resolution with bloom and the grade, about
+    290 ms after the governor reached 65% with the grade only (−47%).
+  * 390×844 phone size, Automatic (PBR and grade): about 175 ms a frame at full resolution, about
+    100–130 ms at 66–76%.
+  * Main-thread cost per frame against the original game (same machine, High, 1280×720): view
+    simulation 0.19 → 0.18 ms, render logic 4.7 → 4.9 ms, render with draw submission 17.4 →
+    19.8 ms; heap 65 → 83 MB; 32 → 75 shader programs.
+  * What the GPU draws grew with the broadcast look: on High about 400 draw calls and 725k
+    triangles a frame (the original: 223 and 344k); the phone tier about 250–285 and 350–360k.
+* **Not measured:** a real GPU, a real phone, battery and heat. The 60/30 fps targets are what the
+  governor aims for; whether a given device reaches them is not verified here.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.
