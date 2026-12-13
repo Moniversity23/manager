@@ -65,7 +65,7 @@ const SELECTS = {
   eyeColour: [['brown', 'Brown'], ['dark-brown', 'Dark brown'], ['hazel', 'Hazel'], ['green', 'Green'], ['blue', 'Blue'], ['grey', 'Grey']],
   lipShape: [['thin', 'Thin'], ['natural', 'Natural'], ['full', 'Full']],
   eyebrowShape: [['natural', 'Natural'], ['straight', 'Straight'], ['arched', 'Arched'], ['thick', 'Thick']],
-  hairStyle: [['crop', 'Crop'], ['buzz', 'Buzz cut'], ['fade', 'Fade'], ['short-curly-fade', 'Short curly low fade'], ['curly', 'Curly'], ['afro', 'Afro'], ['twists', 'Twists'], ['swept', 'Swept'], ['long', 'Long'], ['mohawk', 'Mohawk'], ['receding', 'Receding'], ['bald', 'Bald']],
+  hairStyle: [['crop', 'Crop'], ['buzz', 'Buzz cut'], ['waves', '360 waves'], ['low-fade', 'Low fade'], ['high-fade', 'High fade'], ['fade', 'Fade'], ['short-curly-fade', 'Short curly low fade'], ['curly', 'Curly'], ['afro', 'Afro'], ['dreads', 'Dreadlocks'], ['twists', 'Twists'], ['swept', 'Swept'], ['long', 'Long'], ['mohawk', 'Mohawk'], ['receding', 'Receding'], ['bald', 'Bald']],
   hairColour: [['black', 'Black'], ['dark-brown', 'Dark brown'], ['brown', 'Brown'], ['light-brown', 'Light brown'], ['blond', 'Blond'], ['ginger', 'Ginger'], ['grey', 'Grey']],
   beardStyle: [['none', 'Clean shaven'], ['stubble', 'Stubble'], ['goatee', 'Goatee'], ['full', 'Full beard'], ['moustache', 'Moustache'], ['chin-strap', 'Chin strap']],
 };

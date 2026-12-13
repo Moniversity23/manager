@@ -2309,12 +2309,22 @@ class GameWorld {
 
   // Starting XIs and club colours for the 2D match view.
   _lineups(m) {
-    const side = key => m[key].startXI.map(s => { const p = this.players.get(s.playerId); return { slotKey: s.slotKey, slot: s.slotKey.split('-')[0], playerId: s.playerId, name: p ? p.name : '?', look: p ? mergeForRenderer(p) : null, rt: p ? Math.round(positionAbility(p, s.slotKey.split('-')[0])) : null, ovr: p ? Math.round(p.currentAbility) : null }; });
+    // Each player also carries his play profile (src/attributes.js: speed, acceleration, first touch,
+    // shot power, stamina …) for the 3D view, and the captain is marked (he wears the armband).
+    // The club's captain if he starts, otherwise the starter with the most leadership (AI clubs name none).
+    const capOf = key => {
+      const c = this.clubById(m[key].clubId), xi = m[key].startXI.map(x => x.playerId);
+      if (c && c.captainId != null && xi.includes(c.captainId)) return c.captainId;
+      let best = null, bl = -1;
+      for (const id of xi) { const p = this.players.get(id); const l = p ? ATTR.get(p, 'leadership') : -1; if (l > bl) { bl = l; best = id; } }
+      return best;
+    };
+    const side = key => { const cap = capOf(key); return m[key].startXI.map(s => { const p = this.players.get(s.playerId); return { slotKey: s.slotKey, slot: s.slotKey.split('-')[0], playerId: s.playerId, name: p ? p.name : '?', look: p ? mergeForRenderer(p) : null, rt: p ? Math.round(positionAbility(p, s.slotKey.split('-')[0])) : null, ovr: p ? Math.round(p.currentAbility) : null, pp: p ? ATTR.playProfile(p) : null, ...(cap != null && cap === s.playerId ? { cap: true } : {}) }; }); };
     const hue = id => (id * 137) % 360;
     const h = hue(m.home.clubId), a = hue(m.away.clubId);
     // Looks for the substitutes too, so a player coming on appears as himself.
     const looks = {};
-    for (const id of [...(m.home.bench || []), ...(m.away.bench || [])]) { const p = this.players.get(id); if (p) looks[id] = { ...mergeForRenderer(p), gk: p.position === 'GK', ovr: Math.round(p.currentAbility) }; }
+    for (const id of [...(m.home.bench || []), ...(m.away.bench || [])]) { const p = this.players.get(id); if (p) looks[id] = { ...mergeForRenderer(p), gk: p.position === 'GK', ovr: Math.round(p.currentAbility), pp: ATTR.playProfile(p) }; }
     // Expected crowd for the announcer (same formula as the gate receipts, without posting money).
     const hc = this.clubById(m.home.clubId), ac = this.clubById(m.away.clubId);
     const attendance = hc && hc.facilities ? Math.round(Math.max(500, hc.facilities.stadium || 1000) * clamp((0.3 + hc.fanMood / 220 + hc.prestige / 260 + (ac ? ac.prestige : 30) / 700) * (1 - 0.4 * (clamp(hc.ticketPrice || 1, 0.5, 2) - 1)), 0.1, 1)) : null;

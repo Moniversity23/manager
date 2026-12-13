@@ -16,7 +16,7 @@ const ENUMS = {
   skinTone: ['very-light', 'light', 'medium', 'tan', 'brown', 'dark', 'deep', 'very-dark'],
   faceShape: ['oval', 'round', 'square', 'long', 'diamond', 'heart'], eyeShape: ['almond', 'round', 'hooded', 'deep-set', 'upturned'],
   eyeColour: ['brown', 'dark-brown', 'hazel', 'green', 'blue', 'grey', 'black'],
-  hairStyle: ['crop', 'buzz', 'afro', 'curly', 'short-curly-fade', 'swept', 'long', 'mohawk', 'bald', 'fade', 'twists', 'receding'],
+  hairStyle: ['crop', 'buzz', 'afro', 'curly', 'short-curly-fade', 'swept', 'long', 'mohawk', 'bald', 'fade', 'twists', 'receding', 'low-fade', 'high-fade', 'waves', 'dreads'],
   hairColour: ['black', 'dark-brown', 'brown', 'light-brown', 'blond', 'ginger', 'grey'],
   beardStyle: ['none', 'stubble', 'goatee', 'full', 'moustache', 'chin-strap'], moustacheStyle: ['none', 'pencil', 'chevron', 'natural'],
   bodyType: ['lean', 'athletic', 'muscular', 'stocky', 'broad', 'slim'],

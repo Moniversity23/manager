@@ -1772,9 +1772,10 @@ function simShoot(v, secs){
   s.shot = { from: [v.ball.x, v.ball.y], to, z1, t0: s.t + 0.12, dur: Math.max(0.25, secs - 0.12), type, side: a.side, wood };
   if (window.GafferBall) {
     const sd = Math.hypot(to[0] - v.ball.x, (to[1] - v.ball.y) * 0.65);
-    s.shot.plan = GafferBall.shot(sd, { z1, curl: (Math.random() < 0.5 ? -1 : 1) * rnd(0, sd > 0.16 ? 3 : 1.2) });
+    const crv = (ppOf(v, d) || {}).crv || 50;                                 // a curler bends it more
+    s.shot.plan = GafferBall.shot(sd, { z1, curl: (Math.random() < 0.5 ? -1 : 1) * rnd(0, sd > 0.16 ? 3 : 1.2) * (0.5 + crv / 100) });
   }
-  s.strike = { side: a.side, idx: a.shooter, t0: s.t, power: 1, dir: [to[0] - d.x, to[1] - d.y] };
+  s.strike = { side: a.side, idx: a.shooter, t0: s.t, power: Math.min(1, 0.7 + ((ppOf(v, d) || {}).pow || 60) / 333), dir: [to[0] - d.x, to[1] - d.y] };
   const def = otherSide(a.side);
   const tlShot = v.m.tl ? v.m.tl.find(x => x.type === 'SHOT' && x.side === a.side && x.pid === e.playerId && x.t > e.min * 60 - 60 && x.t <= e.min * 60 + 0.5) : null;
   const tlSv = tlShot ? v.m.tl.find(x => x.type === 'SAVE' && x.t >= tlShot.t && x.t <= tlShot.t + 2) : null, tlSave = tlSv ? tlSv.kind : null;   // the timeline says how he saves it
@@ -1879,7 +1880,7 @@ function stepPositions(now, dt){
       if (fl && fl.side) { const o = GafferBall.sidewaysUnits(s.pass.from, s.pass.to, fl.side); ball.x += o[0]; ball.y += o[1]; }
       if (!s.receiving && s.pass.steal == null && s.t >= s.pass.t0 + s.pass.dur - 0.2) s.receiving = { side: s.poss, idx: s.pass.toIdx, t0: s.t, chest: !!(s.pass.plan && s.pass.plan.chest) };
       if (p0 >= 1 && s.attack && s.attack.header && s.pass.toIdx === s.attack.shooter && s.pass.steal == null && s.poss === s.attack.side) { const z = ball.z; simShoot(v, Math.max(0.3, secsTo)); if (s.shot) { s.shot.z0 = z; s.strike.header = true; s.strike.z0 = z; } }
-      else if (p0 >= 1) { const ps = s.pass; if (ps.steal != null) simGive(v, otherSide(s.poss), ps.steal, rnd(0.6, 1.6)); else simGive(v, s.poss, ps.toIdx, s.attack && s.attack.header && s.attack.side === s.poss ? 0.2 : rnd(0.6, 1.9)); s.touch = { side: s.poss, idx: s.holder, t0: s.t, chest: !!(ps.plan && ps.plan.chest && ps.steal == null) }; audioEv(ps.plan && ps.plan.zEnd > 0.25 ? 'HEADER' : ps.lob > 0 ? 'BOUNCE' : 'TOUCH', { side: s.poss, x: ball.x }); }
+      else if (p0 >= 1) { const ps = s.pass; if (ps.steal != null) simGive(v, otherSide(s.poss), ps.steal, rnd(0.6, 1.6)); else { simGive(v, s.poss, ps.toIdx, s.attack && s.attack.header && s.attack.side === s.poss ? 0.2 : rnd(0.6, 1.9)); if (!(s.attack && s.attack.side === s.poss)) firstTouch(v, s, ps); } s.touch = { side: s.poss, idx: s.holder, t0: s.t, chest: !!(ps.plan && ps.plan.chest && ps.steal == null) }; audioEv(ps.plan && ps.plan.zEnd > 0.25 ? 'HEADER' : ps.lob > 0 ? 'BOUNCE' : 'TOUCH', { side: s.poss, x: ball.x }); }
     } else {
       // In his hands (throw-in, keeper) the ball goes with him; otherwise he dribbles it, which is
       // worked out after everyone has moved this step (simDribble), so it never lags behind him.
@@ -1992,7 +1993,21 @@ function stepPositions(now, dt){
       } else if (s.phase === 'reset') { tx = i === taker ? 0.5 - d0 * 0.012 : d.bx; ty = i === taker ? 0.5 : d.by; sp = 0.2; }
       else if (s.phase === 'held') { sp = 0.045; tx = d.bx + (inPoss ? d0 * 0.02 : -d0 * 0.04) * (gk ? 0 : 1); if (gk && inPoss && !s.goalKick) { tx = d.x; ty = d.y; } }
       tx = Math.max(0.015, Math.min(0.985, tx)); ty = Math.max(0.03, Math.min(0.97, ty));
-      const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy * 0.65), want = Math.min(sp, dist * 6), acc = Math.min(1, dt * (sp > 0.12 ? 14 : 7));
+      // His own legs (src/attributes.js, sent with the line-ups): sprint speed and acceleration, and
+      // tiring through the match (stamina, pace endurance), so a quick winger is quicker and a tiring
+      // midfielder loses a yard late on. Positions only: who has the ball never changes here.
+      let accK = 1;
+      const pp = ppOf(v, d);
+      if (pp) {
+        d.tired = Math.min(1.2, (v.minute || 0) / 90) * Math.max(0, 1.3 - ((pp.sta || 50) + (pp.pe || 50)) / 160);
+        if (s.phase === 'play' || s.phase === 'shot') {
+          const top = (1 + ((pp.spd || 60) - 60) * 0.006) * (1 - 0.1 * d.tired);
+          sp *= sp >= 0.065 ? top : 1 + (top - 1) * 0.4;
+          accK = (0.8 + (pp.acc || 50) / 250) * (1 - 0.08 * d.tired);
+          if (gk && s.dive && s.dive.side === side && i === s.dive.idx && pp.div) sp *= 0.85 + pp.div / 333;   // a better keeper gets across quicker
+        }
+      }
+      const dx = tx - d.x, dy = ty - d.y, dist = Math.hypot(dx, dy * 0.65), want = Math.min(sp, dist * 6), acc = Math.min(1, dt * (sp > 0.12 ? 14 : 7) * accK);
       d.vx = (d.vx || 0) + ((dist > 1e-5 ? dx / dist * want : 0) - (d.vx || 0)) * acc; d.vy = (d.vy || 0) + ((dist > 1e-5 ? dy / dist * want : 0) - (d.vy || 0)) * acc;
       d.x += d.vx * dt; d.y += d.vy * dt; d.tx = tx; d.ty = ty;
     });
@@ -2016,7 +2031,38 @@ function stepPositions(now, dt){
 // up with each touch so the boot meets the ball (match3d.js). Worked out in metres and match-view
 // seconds after the players have moved, so it does not depend on the frame rate or the speed setting.
 // The view only follows the engine's possession: who has the ball never comes from here.
-const DRIB_M = [105, 68], DRIB_FRICTION = 2.6, DRIB_REACH = 0.6;   // the reach: where the drawn players' (1.2x) boots meet the ball
+const DRIB_M = [105, 68], DRIB_FRICTION = 2.6, DRIB_REACH = 0.6;
+// A player's play profile (src/attributes.js playProfile, sent with the line-ups and the substitutes'
+// looks): sprint speed, acceleration, first touch, ball control, shot power, curve, stamina … Kept on
+// his dot until a substitute takes the dot over.
+function ppOf(v, d){
+  if (!d) return null;
+  if (d._ppId === d.id) return d._pp;
+  const L = v.m.lineups || {}, e = [...(L.home || []), ...(L.away || [])].find(x => x.playerId === d.id);
+  d._ppId = d.id; d._pp = (e && e.pp) || (L.looks && L.looks[d.id] && L.looks[d.id].pp) || null;
+  return d._pp;
+}
+// First touch: how well he kills a pass depends on his first touch and ball control against how hard
+// the pass was to take (height, length, pace). A poor touch knocks it a metre or several away and he
+// has to go and get it (the dribble model below takes over from there); a good one sets it at his feet.
+// The next pass waits until he has it again. Only the picture changes: possession is the engine's.
+function firstTouch(v, s, ps){
+  const r = v.dots[s.poss][s.holder], pp = ppOf(v, r); if (!r || !pp) return;
+  const pl = ps.plan || {}, kind = pl.kind || ps.kind;
+  const hard = ((pl.zEnd || 0) > 0.6 ? 0.35 : (pl.zEnd || 0) > 0.25 ? 0.2 : 0) + (kind === 'long' || kind === 'cross' ? 0.15 : kind === 'through' ? 0.1 : 0) + (ps.dur && ps.dur < 0.8 ? 0.1 : 0);
+  const skill = ((pp.ft || 50) * 0.6 + (pp.ctl || 50) * 0.4) / 100;
+  const pHeavy = Math.max(0.02, Math.min(0.5, 0.3 - (skill - 0.45) * 0.75 + hard * 0.5));
+  if (Math.random() >= pHeavy) return;
+  const [MX, MY] = DRIB_M, bx = v.ball.x * MX, by = v.ball.y * MY;
+  let dx = (ps.to[0] - ps.from[0]) * MX, dy = (ps.to[1] - ps.from[1]) * MY; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  const turn = (Math.random() - 0.5) * 1.6, c = Math.cos(turn), sn = Math.sin(turn), fx = dx * c - dy * sn, fy = dx * sn + dy * c;
+  const len = 1.2 + Math.random() * (1.1 + (1 - skill) * 1.6), T = 0.55 + len * 0.18;
+  let dec = DRIB_FRICTION, u = len / T + dec * T / 2; if (len < dec * T * T / 2) { u = 2 * len / T; dec = u / T; }
+  s.drib = { side: s.poss, idx: s.holder, t0: s.t, u: Math.min(14, u), dec, len, from: [bx, by], to: [bx + fx * len, by + fy * len], ctrl: null, next: s.t + T, foot: 1, nextFoot: 1, fx, fy, started: true, strong: 1 };
+  s.nextAt = Math.max(s.nextAt, s.t + T + 0.35);
+  s.heavy = { side: s.poss, idx: s.holder, t0: s.t, len: +len.toFixed(2) };
+  const st = globalThis.__touchStat; if (st) { st.heavy = (st.heavy || 0) + 1; st.lens = (st.lens || []).concat(+len.toFixed(2)); }   // (a test hook counts them)
+}   // the reach: where the drawn players' (1.2x) boots meet the ball
 // How far a touched ball has rolled (metres) t seconds after the touch, and how fast it rolls then.
 function dribRolled(dr, t){ const t1 = Math.max(0, Math.min(t, dr.u / dr.dec)); return dr.u * t1 - dr.dec * t1 * t1 / 2; }
 function dribAt(dr, t){
@@ -3632,6 +3678,10 @@ function portraitSVG(look, hue = 210, size = 44){
       case 'long': behind = `<path d="M${L - 5} 56 C${L - 8} 22 ${R + 8} 22 ${R + 5} 56 L${R + 7} 108 C${R} 112 ${R - 6} 104 ${R - 6} 96 L${L + 6} 96 C${L + 6} 104 ${L} 112 ${L - 7} 108Z" fill="${hair}"/>`; over = `<path d="${top}" fill="${hair}"/>`; break;
       case 'mohawk': over = `<path d="${top}" fill="${hair}" opacity=".35"/><path d="M${60 - 7} 46 C${60 - 9} 26 ${60 - 4} 15 60 14 C${60 + 4} 15 ${60 + 9} 26 ${60 + 7} 46 C${60 + 3} 42 ${60 - 3} 42 ${60 - 7} 46Z" fill="${hair}"/>`; break;
       case 'fade': over = `<path d="${top}" fill="${hair}" opacity=".45"/><path d="M${60 - 19 * wx} 44 C${60 - 21 * wx} 26 ${60 + 21 * wx} 26 ${60 + 19 * wx} 44 C${60 + 10} 39 ${60 - 10} 39 ${60 - 19 * wx} 44Z" fill="${hair}"/>`; break;
+      case 'waves': over = `<path d="${top}" fill="${hair}" opacity=".7"/>` + [0, 1, 2].map(k => `<path d="M${60 - (12 + k * 5) * wx} ${34 + k * 3} Q60 ${26 + k * 3} ${60 + (12 + k * 5) * wx} ${34 + k * 3}" stroke="${hair2}" stroke-width="1.2" fill="none" opacity=".6"/>`).join(''); break;
+      case 'lowFade': case 'highFade': over = `<path d="${top}" fill="${hair}" opacity=".35"/><path d="M${60 - 19 * wx} ${look.hairStyle === 'lowFade' ? 46 : 40} C${60 - 21 * wx} 26 ${60 + 21 * wx} 26 ${60 + 19 * wx} ${look.hairStyle === 'lowFade' ? 46 : 40} C${60 + 10} 38 ${60 - 10} 38 ${60 - 19 * wx} ${look.hairStyle === 'lowFade' ? 46 : 40}Z" fill="${hair}"/>`; break;
+      case 'curls': over = `<path d="${top}" fill="${hair}" opacity=".4"/>` + [-14, -7, 0, 7, 14].map((d, i) => `<circle cx="${60 + d * wx}" cy="${29 + (i % 2) * 2}" r="5.5" fill="${hair}"/>`).join(''); break;
+      case 'dreads': behind = [-26, -18, -10, 10, 18, 26].map((d, i) => `<path d="M${60 + d * wx} 34 q${d < 0 ? -4 : 4} 22 ${d < 0 ? -2 : 2} ${36 + (i % 3) * 6}" stroke="${hair}" stroke-width="5" stroke-linecap="round" fill="none"/>`).join(''); over = `<path d="${top}" fill="${hair}"/>` + [-20, -10, 0, 10, 20].map(d => `<path d="M${60 + d * wx} 28 q${d / 4} 10 ${d / 3} 20" stroke="${hair2}" stroke-width="4" stroke-linecap="round" fill="none"/>`).join(''); break;
       case 'twists': over = `<path d="${top}" fill="${hair}"/>` + [-22, -14, -6, 2, 10, 18, 24].map((d, i) => `<path d="M${60 + d * wx} 30 q${(i % 2 ? 3 : -3)} 9 ${(i % 2 ? 1 : -1)} 17" stroke="${hair}" stroke-width="5.5" stroke-linecap="round" fill="none"/>`).join(''); break;
       default: over = '';
     }

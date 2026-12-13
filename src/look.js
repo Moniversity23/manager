@@ -8,11 +8,14 @@
 //
 // Packed fields (bits): skin 3 · hair style 4 · hair colour 3 · beard 3 · head shape 2 · eye colour 2 ·
 // brows 2 · height (165 + 0..39 cm) 6 · build 4 · celebration 2
+// Hair styles 10–12 (dreadlocks, 360 waves, short curls on a low fade) came later: they are given only
+// to players created since, by one extra draw after every other field (so nobody else's look changes,
+// and every saved look stays exactly as it was).
 
 const { hashString } = require('./utils');
 
 const FIELDS = [['skin', 3], ['hair', 4], ['hairCol', 3], ['beard', 3], ['head', 2], ['eyes', 2], ['brows', 2], ['height', 6], ['build', 4], ['cel', 2]];
-const HAIR = ['crop', 'buzz', 'afro', 'curly', 'swept', 'long', 'mohawk', 'bald', 'fade', 'twists'];
+const HAIR = ['crop', 'buzz', 'afro', 'curly', 'swept', 'long', 'mohawk', 'bald', 'fade', 'twists', 'dreads', 'waves', 'curls'];
 const BEARD = ['none', 'stubble', 'goatee', 'full', 'moustache', 'chin strap'];
 const HAIR_COLS = ['black', 'dark brown', 'brown', 'light brown', 'blond', 'ginger'];
 
@@ -74,8 +77,15 @@ function makeLook(id, nation, position) {
   const beard = weighted([5, 3, 1, 2, 1, 1], r());
   const tall = (BASE_HEIGHT[position] || 179) + (n.h || 0) + Math.round((r() + r() + r() - 1.5) * 8);
   const build = Math.max(0, Math.min(15, Math.round(7 + (HEAVY[position] || 0) * 1.3 + (r() - 0.5) * 7)));
-  return pack({ skin, hair, hairCol, beard, head: Math.floor(r() * 4), eyes: skin >= 4 ? 0 : weighted([5, 3, 2, 1], r()), brows: Math.floor(r() * 4),
-    height: Math.max(0, Math.min(39, tall - 165)), build, cel: Math.floor(r() * 4) });
+  const o = { skin, hair, hairCol, beard, head: Math.floor(r() * 4), eyes: skin >= 4 ? 0 : weighted([5, 3, 2, 1], r()), brows: Math.floor(r() * 4),
+    height: Math.max(0, Math.min(39, tall - 165)), build, cel: Math.floor(r() * 4) };
+  // The later styles: some afros and twists become dreadlocks, some buzz cuts 360 waves (on darker
+  // skin), some curly crops short curls on a low fade.
+  const x = r();
+  if ((hair === 2 || hair === 9) && x < 0.38) o.hair = 10;
+  else if (hair === 1 && skin >= 4 && x < 0.45) o.hair = 11;
+  else if (hair === 3 && x < 0.45) o.hair = 12;
+  return pack(o);
 }
 
 // What the UI draws: the stored look with his age applied.

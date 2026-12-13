@@ -1252,7 +1252,18 @@ function athleteHair(A, style) {
 // His identity on the athlete: weights from his face (the Studio's sliders, or the hash of his look
 // as for every other part of his face), his heritage and skin, his build and his age; his hairstyle
 // (with a variant per player where a style has two) and beard.
-const ATH_HAIRSTYLE = { crop: ['short02', 'short01'], swept: ['short03', 'short01'], fade: ['short04', 'short02'], curly: ['afro01'], afro: ['afro01'], long: ['long01', 'ponytail01'], twists: ['cornrows', 'braid01'], mohawk: ['mohawk'], buzz: ['buzz'], receding: ['buzz'], bald: [] };
+const ATH_HAIRSTYLE = { crop: ['short02', 'short01'], swept: ['short03', 'short01'], fade: ['short04', 'short02'], curly: ['afro01'], afro: ['afro01'], long: ['long01', 'ponytail01'], twists: ['cornrows', 'braid01'], mohawk: ['mohawk'], buzz: ['buzz'], receding: ['buzz'], bald: [],
+  waves: [], dreads: [], curls: ['afro01'], lowFade: ['short04', 'short02'], highFade: ['short04', 'short02'] };
+// The scalp under (or instead of) the hair: how much of it is covered in his hair colour, and how far
+// down the sides and back that reaches (heights relative to his head's centre, in head radii: the
+// cover fades out between lo and hi). A fade is cut short on the sides; waves and a buzz cut are all
+// scalp; dreadlocks grow from a covered scalp.
+const ATH_SCALP = {
+  crop: { amt: 0.6, lo: -0.55, hi: -0.25 }, swept: { amt: 0.6, lo: -0.55, hi: -0.25 }, curly: { amt: 0.65, lo: -0.55, hi: -0.25 }, afro: { amt: 0.7, lo: -0.6, hi: -0.3 },
+  long: { amt: 0.55, lo: -0.6, hi: -0.3 }, twists: { amt: 0.7, lo: -0.6, hi: -0.3 }, mohawk: { amt: 0.3, lo: -0.6, hi: -0.3 }, buzz: { amt: 0.72, lo: -0.75, hi: -0.45 }, receding: { amt: 0.55, lo: -0.7, hi: -0.4 },
+  lowFade: { amt: 0.85, lo: -0.5, hi: -0.12, fade: [-0.42, -0.08] }, highFade: { amt: 0.85, lo: -0.08, hi: 0.32, fade: [0.0, 0.36] },
+  waves: { amt: 0.95, lo: -0.62, hi: -0.3, waves: 1 }, dreads: { amt: 0.9, lo: -0.7, hi: -0.4 }, curls: { amt: 0.85, lo: -0.45, hi: -0.1, fade: [-0.36, -0.02] },
+};
 const ATH_BEARD = { stubble: 'stubble', goatee: 'goatee', full: 'full', moustache: 'mustache', 'chin strap': 'short' };
 export function athleteRecipe(lk) {
   const f = faceOf(lk), b = bodyOf(lk), W = {};
@@ -1291,10 +1302,13 @@ export function athleteRecipe(lk) {
   if (age > 25) add('older', Math.min(1, (age - 25) / 12) * 0.9);
   if (age && age < 21) add('younger', Math.min(1, (21 - age) / 4) * 0.8);
   for (const k in W) W[k] = Math.min(1.35, +W[k].toFixed(3));
-  const styles = ATH_HAIRSTYLE[lk ? lk.hairStyle : 'crop'] || ATH_HAIRSTYLE.crop;
-  // Hair length beyond the scalp: a fuller afro, a shorter mohawk.
-  const len = { afro: 1.35, mohawk: 0.4 }[lk && lk.hairStyle] || 1;
-  return { w: W, hair: styles.length ? styles[Math.floor(R[8] * styles.length)] : null, beard: ATH_BEARD[lk && lk.beardStyle] || null, len };
+  const style = lk ? lk.hairStyle : 'crop';
+  const styles = ATH_HAIRSTYLE[style] || ATH_HAIRSTYLE.crop;
+  // Hair length beyond the scalp: a fuller afro, a shorter mohawk, tight curls on top.
+  const len = { afro: 1.35, mohawk: 0.4, curls: 0.72, lowFade: 0.85, highFade: 0.85 }[style] || 1;
+  // A fade is a low or a high one (fixed per player, like the rest of his face).
+  const scalpKey = style === 'fade' ? (R[9] < 0.5 ? 'lowFade' : 'highFade') : style;
+  return { w: W, hair: styles.length ? styles[Math.floor(R[8] * styles.length)] : null, beard: ATH_BEARD[lk && lk.beardStyle] || null, len, scalp: ATH_SCALP[scalpKey] || null, dreads: style === 'dreads', style: scalpKey };
 }
 // His own positions and normals: the base's plus each target's deltas times his weight (null when
 // none of his targets moves this part).
@@ -1334,26 +1348,68 @@ function athleteSkinTint(A, skinIndex, group) {
 }
 // The skin shader: the eye strip picks his eye colour's cell, is not tinted, and is glossy (wet
 // eyes catch the light); the skin itself is a little rough, never plastic.
-function athleteSkinMaterial(src, tint, map, eyeCell = 0) {
+// Also painted on the skin, from his bind-pose position (so it moves with him): his scalp in his hair
+// colour where his hairstyle covers it (a fade's gradient down the sides, the grain of cropped hair,
+// the ripples of 360 waves), and long sleeves or gloves on cold days. `extra` (all optional):
+// { head, headR, scalpCol, scalp: { amt, lo, hi, waves }, arms: [L0, L1, R0, R1], sleeve, glove }.
+function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
   const mat = src.clone();
   if (map) mat.map = map;
   mat.color.copy(tint); mat.roughness = 0.62; mat.metalness = 0;
   const eye = { value: eyeCell * 0.25 };
   mat.userData.eye = eye;
+  const x = extra || {}, sc = x.scalp || null, v3 = a => (a ? new THREE.Vector3().copy(a) : new THREE.Vector3());
+  const U = {
+    uHead: { value: v3(x.head) }, uHeadR: { value: x.headR || 0.12 }, uScalpCol: { value: new THREE.Color(x.scalpCol || '#1a120c') },
+    uScalp: { value: new THREE.Vector4(sc ? sc.amt : 0, sc ? sc.lo : -0.5, sc ? sc.hi : -0.2, sc && sc.waves ? 1 : 0) },
+    uArmL0: { value: v3(x.arms && x.arms[0]) }, uArmL1: { value: v3(x.arms && x.arms[1]) }, uArmR0: { value: v3(x.arms && x.arms[2]) }, uArmR1: { value: v3(x.arms && x.arms[3]) },
+    uSleeve: { value: x.sleeve ? new THREE.Vector4(...new THREE.Color(x.sleeve).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) },   // (w = 0: none; a bare Vector4 has w = 1)
+    uGlove: { value: x.glove ? new THREE.Vector4(...new THREE.Color(x.glove).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) },
+  };
+  mat.userData.skinU = U;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uEyeCell = eye;
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAthPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAthPos = position;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uEyeCell;')
+      .replace('#include <common>', `#include <common>
+        uniform float uEyeCell; varying vec3 vAthPos;
+        uniform vec3 uHead; uniform float uHeadR; uniform vec3 uScalpCol; uniform vec4 uScalp;
+        uniform vec3 uArmL0, uArmL1, uArmR0, uArmR1; uniform vec4 uSleeve, uGlove;
+        float athSeg(vec3 p, vec3 a, vec3 b, out float t) { vec3 ab = b - a; t = clamp(dot(p - a, ab) / max(1e-6, dot(ab, ab)), 0.0, 1.0); return length(p - (a + ab * t)); }`)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec2 athUv = vMapUv; bool athEye = athUv.y > 0.8;
         if (athEye) athUv.x += uEyeCell;
         vec4 sampledDiffuseColor = texture2D( map, athUv );
         diffuseColor *= sampledDiffuseColor;
         if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;
-      #endif`)
+      #endif
+      if (uScalp.x > 0.0) {
+        vec3 q = (vAthPos - uHead) / uHeadR;
+        float r = length(q);
+        if (r > 0.55 && r < 1.4 && q.y > -0.8) {
+          float face = smoothstep(0.12, 0.42, q.z) * (1.0 - smoothstep(0.36, 0.6, q.y));                     // the face, below the hairline
+          float ear = smoothstep(0.84, 0.98, abs(q.x)) * smoothstep(-0.58, -0.38, q.y) * (1.0 - smoothstep(0.08, 0.28, q.y));
+          float cover = max(smoothstep(uScalp.y, uScalp.z, q.y), smoothstep(0.22, 0.42, q.y)) * (1.0 - face) * (1.0 - ear);
+          float grain = 0.72 + 0.28 * fract(sin(dot(floor(vAthPos * 700.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          float wave = uScalp.w > 0.5 ? 0.7 + 0.3 * sin(length(q.xz - vec2(0.0, -0.32)) * 24.0 + q.y * 5.0) : 1.0;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uScalpCol * grain * wave, clamp(cover * uScalp.x, 0.0, 0.96));
+        }
+      }
+      if (uSleeve.w > 0.0 || uGlove.w > 0.0) {
+        float tL, tR, gL, gR;
+        float dL = athSeg(vAthPos, uArmL0, uArmL1, tL), dR = athSeg(vAthPos, uArmR0, uArmR1, tR);
+        float d = min(dL, dR), t = dL < dR ? tL : tR;
+        if (uSleeve.w > 0.0 && d < 0.09 && t > 0.04 && t < 0.97) diffuseColor.rgb = uSleeve.rgb;
+        if (uGlove.w > 0.0) {
+          vec3 eL = uArmL1 + normalize(uArmL1 - uArmL0) * 0.21, eR = uArmR1 + normalize(uArmR1 - uArmR0) * 0.21;
+          float hL = athSeg(vAthPos, uArmL1, eL, gL), hR = athSeg(vAthPos, uArmR1, eR, gR);
+          if (min(hL, hR) < 0.075 && (hL < hR ? gL : gR) > 0.02) diffuseColor.rgb = uGlove.rgb;
+        }
+      }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_MAP\nif (vMapUv.y > 0.8) roughnessFactor = 0.1;\n#endif');
   };
-  mat.customProgramCacheKey = () => 'athlete-skin2';
+  mat.customProgramCacheKey = () => 'athlete-skin3';
   return mat;
 }
 // Image-based light: what the players' skin, hair and kit reflect besides the direct lights. A
@@ -1398,6 +1454,118 @@ function athleteBeardMaterial(src, col, stubble) {
   });
 }
 
+// Bind-pose joint positions of the athlete (model metres), from the skeleton's inverse bind matrices.
+function athleteJoints(A) {
+  if (A.joints) return A.joints;
+  const out = {}, mtx = new THREE.Matrix4();
+  A.bones.forEach((nm, i) => { if (A.inv[i]) out[nm] = new THREE.Vector3().setFromMatrixPosition(mtx.copy(A.inv[i]).invert()); });
+  return (A.joints = out);
+}
+// A rigid attachment skinned to one bone of his skeleton (a lock of hair, an armband): built in his
+// bind pose, so it sits where it should whatever his size and moves with that bone.
+function boneSkinned(geo, mat, skel, skinMesh, boneName) {
+  const bi = Math.max(0, skel.bones.findIndex(b => b.name === boneName)), n = geo.attributes.position.count;
+  const idx = new Uint16Array(n * 4), wt = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) { idx[i * 4] = bi; wt[i * 4] = 1; }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4));
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.frustumCulled = false;
+  skinMesh.parent.add(mesh); mesh.bind(skel, skinMesh.bindMatrix);
+  return mesh;
+}
+// His own head from his baked skin, for hair built around it: the centre, the largest radius (to the
+// chin and nose), and the skull's half-extents — a head is about half as wide as it is deep, so hair
+// that hugs it follows an ellipsoid (rx across, ry to the crown, rzb to the back, rzf to the front).
+function headOf(A, skinPos) {
+  const sp = skinPos || A.parts.skin.geometry.userData.base.pos;
+  const c = new THREE.Vector3(); let n = 0, r = 0, rx = 0, ry = 0, rzb = 0, rzf = 0;
+  for (let i = 0; i < sp.length; i += 3) if (sp[i + 1] > 1.52 && Math.abs(sp[i]) < 0.2) { c.x += sp[i]; c.y += sp[i + 1]; c.z += sp[i + 2]; n++; }
+  if (!n) return { c: A.head.clone(), r: A.headR, rx: A.headR * 0.55, ry: A.headR * 0.85, rzb: A.headR * 0.9, rzf: A.headR * 0.9 };
+  c.divideScalar(n);
+  for (let i = 0; i < sp.length; i += 3) {
+    if (sp[i + 1] <= 1.52 || Math.abs(sp[i]) >= 0.2) continue;
+    const dx = sp[i] - c.x, dy = sp[i + 1] - c.y, dz = sp[i + 2] - c.z;
+    r = Math.max(r, Math.hypot(dx, dy, dz));
+    if (dy > -0.02) { rx = Math.max(rx, Math.abs(dx)); rzb = Math.max(rzb, -dz); rzf = Math.max(rzf, dz); }   // above the ear line: the skull, not the jaw
+    ry = Math.max(ry, dy);
+  }
+  return { c, r, rx, ry, rzb, rzf };
+}
+// Dreadlocks: about fifty locks from the crown, sides and back (none over the face). Each lies along
+// the curve of his head (just off the scalp) round to the back or side, below the ears, and then
+// hangs under its own weight to about the collar; locks from the front are swept back to the sides.
+// Skinned to his head bone. Lengths and the spread are fixed per player.
+const DREAD_GEO = new Map();
+function dreadsGeometry(head, seed) {
+  const key = `${seed}|${head.c.x.toFixed(3)}|${head.c.y.toFixed(3)}|${head.rx.toFixed(3)}|${head.ry.toFixed(3)}|${head.rzb.toFixed(3)}`;
+  if (DREAD_GEO.has(key)) return DREAD_GEO.get(key);
+  let h = hash32(seed * 31 + 7); const rnd = () => { h = hash32(h + 1); return h / 4294967296; };
+  const dirOf = (phi, th) => new THREE.Vector3(Math.sin(phi) * Math.sin(th), Math.cos(phi), Math.sin(phi) * Math.cos(th));
+  // A point just off his skull in direction d (unit): the ellipsoid of his own head, lifted by `lift`.
+  const onSkull = (d, lift) => new THREE.Vector3(c.x + d.x * (head.rx + lift), c.y + d.y * (d.y > 0 ? head.ry + lift : head.ry * 0.85 + lift), c.z + d.z * (d.z < 0 ? head.rzb + lift : head.rzf * 0.75 + lift));
+  const c = head.c, pos = [], nrm = [], ind = [];
+  for (let k = 0; k < 60; k++) {
+    const phi0 = Math.acos(1 - rnd() * 1.25), th0 = rnd() * Math.PI * 2;         // from the crown to the nape
+    const n0 = dirOf(phi0, th0);
+    if (n0.z > 0.35 && n0.y < 0.8) continue;                                       // the face and forehead stay clear
+    if (pos.length > 0 && ind.length / 3 > 4200) break;
+    // Where it leaves the head: below the ear line, at the side or back (front locks swept back).
+    const front = Math.max(0, Math.cos(th0)), thT = th0 + (Math.sin(th0) >= 0 ? 1 : -1) * front * 1.2;
+    const phiT = Math.max(phi0 + 0.15, 1.7 + rnd() * 0.25), n1 = dirOf(phiT, thT);
+    const pts = [];
+    for (let j = 0; j <= 5; j++) {
+      const t = j / 5, d = new THREE.Vector3().copy(n0).lerp(n1, t).normalize();
+      pts.push(onSkull(d, 0.006 + 0.008 * Math.sin(t * Math.PI) + 0.006 * t));
+    }
+    const last = pts[pts.length - 1], hang = 0.05 + rnd() * 0.13, out = n1.clone(); out.y = 0; out.normalize();
+    pts.push(last.clone().addScaledVector(out, 0.01).add(new THREE.Vector3(0, -hang * 0.5, -0.006)));
+    pts.push(last.clone().addScaledVector(out, 0.016).add(new THREE.Vector3(0, -hang, -0.012)));
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0095 + rnd() * 0.003, 5, false);
+    const base = pos.length / 3;
+    pos.push(...tube.attributes.position.array); nrm.push(...tube.attributes.normal.array);
+    for (const i of tube.index.array) ind.push(i + base);
+    tube.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(ind);
+  DREAD_GEO.set(key, g);
+  return g;
+}
+// The captain's armband: a band round his left upper arm, fitted to his own arm's thickness.
+function armbandGeometry(A, skinPos, colour) {
+  const J = athleteJoints(A), a = J.upperarm_l, b = J.lowerarm_l;
+  if (!a || !b) return null;
+  const axis = b.clone().sub(a).normalize(), c = a.clone().lerp(b, 0.42);
+  const sp = skinPos || A.parts.skin.geometry.userData.base.pos, t = new THREE.Vector3();
+  let r = 0;
+  for (let i = 0; i < sp.length; i += 3) {
+    t.set(sp[i] - c.x, sp[i + 1] - c.y, sp[i + 2] - c.z);
+    const along = t.dot(axis); if (Math.abs(along) > 0.025) continue;
+    const d = t.addScaledVector(axis, -along).length(); if (d < 0.1) r = Math.max(r, d);
+  }
+  const g = new THREE.CylinderGeometry(r + 0.004, r + 0.004, 0.058, 18, 1, true);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis)); g.translate(c.x, c.y, c.z);
+  return g;
+}
+// Boots: his own colour (from the Player Studio), or one fixed per player from a boot-room palette.
+const BOOT_PAL = ['#14171c', '#14171c', '#f4f4f4', '#f4f4f4', '#ff5a1f', '#2b7bff', '#ffd400', '#ff3d7f', '#21d07a', '#d8261d', '#9fe03c', '#7a4dff'];
+const bootColourFor = lk => BOOT_PAL[hash32((lk && lk.faceSeed != null ? lk.faceSeed : 3) * 13 + 5) % BOOT_PAL.length];
+// A fade on the hair itself: the sides and back are cut away below the fade line (the front stays).
+function fadeHairMaterial(mat, head, fade) {
+  const U = { uHead: { value: head.c.clone() }, uHeadR: { value: head.r }, uFade: { value: new THREE.Vector2(fade[0], fade[1]) } };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHairPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHairPos = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHairPos;\nuniform vec3 uHead;\nuniform float uHeadR;\nuniform vec2 uFade;')
+      .replace('#include <alphatest_fragment>', `vec3 hq = (vHairPos - uHead) / uHeadR;
+        diffuseColor.a *= max(smoothstep(uFade.x, uFade.y, hq.y), smoothstep(0.25, 0.5, hq.z) * smoothstep(0.1, 0.3, hq.y));
+        #include <alphatest_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'hair-fade';
+  mat.transparent = mat.transparent || mat.alphaTest === 0;
+  return mat;
+}
+
 function makeAthlete(F, A, hairSet, geo, m) {
   const g = new THREE.Group();
   const lk = m.look || null, rec = athleteRecipe(lk);
@@ -1413,6 +1581,9 @@ function makeAthlete(F, A, hairSet, geo, m) {
   const group = athleteSkinGroup(lk), tint = athleteSkinTint(A, lk ? lk.skin : 2, group), eyeCell = lk ? Math.max(0, Math.min(3, lk.eyes || 0)) : 0;
   const meshes = []; model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   let skel = null, skinMesh = null, skinPos = null, kitMat = null;
+  // On his skin: the scalp his hairstyle covers, and long sleeves or gloves (see athleteSkinMaterial).
+  const J = athleteJoints(A);
+  const skinExtra = { head: A.head, headR: A.headR, scalpCol: hairCol.clone().multiplyScalar(0.8), scalp: rec.scalp, arms: [J.upperarm_l, J.hand_l, J.upperarm_r, J.hand_r], sleeve: m.sleeves || null, glove: m.handGloves || null };
   for (const o of meshes) {
     const part = o.userData.part;
     if ((part.startsWith('beard-') && part !== 'beard-' + rec.beard) || (part === 'gloves' && !m.gk)) { o.removeFromParent(); continue; }
@@ -1422,7 +1593,7 @@ function makeAthlete(F, A, hairSet, geo, m) {
     o.frustumCulled = false; o.castShadow = true;
     if (part === 'skin') {
       skinMesh = o; skinPos = baked ? baked.pos : null;
-      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell);
+      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell, skinExtra);
       // His own skin, as soon as it has loaded (the base's own skin is used until then).
       if (!A.skinTex[group] && A.skins[group]) { const mat = o.material; athleteSkinTexture(A, group).then(t => { if (!t) return; mat.map = t; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, group)); }); }
     }
@@ -1430,7 +1601,7 @@ function makeAthlete(F, A, hairSet, geo, m) {
     else if (part === 'hair') { o.material = o.material.clone(); o.material.color.copy(hairCol); if (o.material.transparent) { o.material.depthWrite = false; o.renderOrder = 2; o.castShadow = false; } }
     else if (part === 'kit') o.material = kitMat || (kitMat = bodyKitMaterial(o.material, kc, A.height));
     else if (part === 'gloves') o.material = athleteFlat('gloves:' + (m.gloveColour || '#f2f2f2'), () => new THREE.MeshStandardMaterial({ color: m.gloveColour || '#f2f2f2', roughness: 0.75 }));
-    else if (part === 'boots' && m.bootColour) { const c = m.bootColour, src2 = o.material; o.material = athleteFlat('boots:' + c, () => { const b = src2.clone(); b.color.set(c); return b; }); }
+    else if (part === 'boots') { const c = m.bootColour || bootColourFor(lk), src2 = o.material; o.material = athleteFlat('boots:' + c, () => { const b = src2.clone(); b.color.set(c); return b; }); }
   }
   // His hairstyle, bound to his own skeleton, following his head's shape (its length beyond the scalp
   // changed for some styles: what lies within the scalp's reach stays, so the hairline does not move).
@@ -1450,6 +1621,7 @@ function makeAthlete(F, A, hairSet, geo, m) {
       }
       const mat = hm.material.clone(); mat.color.copy(hairCol);
       if (mat.alphaTest > 0) mat.alphaToCoverage = true;
+      if (rec.scalp && rec.scalp.fade) fadeHairMaterial(mat, headOf(A, skinPos), rec.scalp.fade);    // a fade: short on top, cut away down the sides
       const mesh = new THREE.SkinnedMesh(gm2, mat);
       mesh.frustumCulled = false; mesh.castShadow = !mat.transparent; mesh.userData.part = 'hairstyle';
       if (mat.transparent) { mat.depthWrite = false; mesh.renderOrder = 2; }
@@ -1459,6 +1631,15 @@ function makeAthlete(F, A, hairSet, geo, m) {
     }
     g.userData.hairStyle = H.style;
   };
+  // Dreadlocks (built, not loaded) and the captain's armband, both skinned to his own skeleton.
+  if (rec.dreads && skinMesh) {
+    const dm = boneSkinned(dreadsGeometry(headOf(A, skinPos), lk && lk.faceSeed != null ? lk.faceSeed : 1).clone(), athleteFlat('dreads:' + hairCol.getHexString(), () => new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.9), roughness: 0.88 })), skel, skinMesh, 'head');
+    dm.castShadow = true; dm.userData.part = 'dreads';
+  }
+  if (m.captain && skinMesh) {
+    const ag = armbandGeometry(A, skinPos);
+    if (ag) { const am = boneSkinned(ag, athleteFlat('armband:' + (m.armband || '#ffd23f'), () => new THREE.MeshStandardMaterial({ color: m.armband || '#ffd23f', roughness: 0.6, side: THREE.DoubleSide })), skel, skinMesh, 'upperarm_l'); am.userData.part = 'armband'; }
+  }
   const bone = name => model.getObjectByName(name);
   const spine = bone('spine_03'), handR = bone('hand_r');
   const bones = { s1: bone('spine_01'), s2: bone('spine_02'), s3: bone('spine_03'), ual: bone('upperarm_l'), uar: bone('upperarm_r'), neck: bone('neck_01'),
@@ -1754,7 +1935,7 @@ function animateFootballer(u, a, dt, t, simRate) {
   const w = { idle: 0, walk: 0, jogShort: 0, run: 0, jog: 0, sprintRun: 0, sprintFull: 0, sprint: 0, back: 0, strafeL: 0, strafeR: 0, ready: 0, gkReady: 0, tired: 0, injuredWalk: 0 };
   if (sad && sp < 1) w.tired = 1;
   else if (a.ready && sp < 2) { if (u.gk && u.act.gkReady) w.gkReady = 1; else w.ready = 1; }
-  else if (sp < 0.35) w.idle = 1;
+  else if (sp < 0.35) { const tw = a.tired && u.act.tired ? Math.min(0.85, (a.tired - 0.5) * 2.4) : 0; w.tired = tw; w.idle = 1 - tw; }
   else if (fwd < -0.35 && sp < 4.5) { w.back = 1; }
   else if (Math.abs(side) > 0.7 && sp < 4) { w[side > 0 ? 'strafeL' : 'strafeR'] = 1; }
   else if (sp < GAIT_STEPS[0][1]) { const x = (sp - 0.35) / (GAIT_STEPS[0][1] - 0.35); w.idle = 1 - x; w.walk = x; }
@@ -2123,6 +2304,12 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
     const bd = badges && badges[side];
     const mats = { ...kit, ...matsFor(lk), look: lk, hairStyle: (n >> 4) % 4, boot: boots[(n >> 1) % boots.length], blob: blobMat, streak: streakMat, number, lightNumber: !gk, shirtName: String(d.name || '').split(' ').slice(-1)[0], detail: !low,
       sponsor: !gk && bd ? bd.sponsor : null, crest: bd && bd.crest ? bd.crest : null };
+    // The captain's armband; long sleeves (most keepers; many players on a cold or wet night, a few on
+    // any night) and gloves in the snow or a wet night — fixed per player for the match.
+    const hh = hash32(n * 17 + 11) % 100, cold = weather === 'snow' || (weather === 'rain' && night);
+    mats.captain = !!(entry && entry.cap && entry.playerId === d.id);
+    mats.sleeves = gk ? (hh < 70 ? gkKit[side][0] : null) : (cold ? hh < 65 : night ? hh < 14 : hh < 5) ? team[side].kc.shirt : null;
+    mats.handGloves = !gk && (weather === 'snow' ? hh % 7 < 4 : cold ? hh % 7 < 2 : false) ? (hh % 2 ? '#15171c' : team[side].kc.shirt) : null;
     // The athlete when it is loaded (unless his Studio profile asks for the classic figure).
     const ath = F && athletes && !(lk && (lk.baseBody === 'classic' || lk.baseBody === 'procedural'));
     if (ath) Object.assign(mats, { gk, gloveColour: gk ? '#f4f4f4' : null, kitColours: gk ? { shirt: gkKit[side][0], second: '#20242c', shorts: '#20242c', socks: gkKit[side][0], pattern: 0 } : team[side].kc });
@@ -2221,6 +2408,9 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           else if (sim.phase === 'held' && !sim.goalKick && isHolder && u.gk) a.hold = true;
           if (sim.tackle && sim.tackle.lost === i && sim.tackle.side !== side && tackleAge < 0.25 && a.injured == null && speed > 2.2 * Math.max(1, simRate)) a.stumble = tackleAge;   // robbed at speed
           else if (u.gk && threat && sim.attack.side !== side) a.ready = true;
+          // Tired legs (the view's fatigue from his stamina and the minutes played): standing well away
+          // from the ball late on, he stoops to get his breath back.
+          if (d.tired > 0.5 && !u.gk && !cel && !threat && a.strike == null && ballNear > 16) a.tired = d.tired;
           // Where he looks: the man on the ball and anyone sprinting face the way they run; everyone
           // else keeps his body towards the ball and back-pedals or side-steps (as real players do).
           const moveAng = Math.atan2(-mvz, mvx), ballAng = Math.atan2(-(bz - pz), bx - px), ballDist = Math.hypot(bx - px, bz - pz);
@@ -2623,7 +2813,8 @@ export async function athleteLab(container, { view = 'front', classic = false, c
     const m = { ...looks.matsFor(lk), look: lk, detail: true, boot: lam(0x15181d), blob: blobMat,
       sleeve: lam(shirt), shirt3d: kitShirtMaterial(shirt, pattern, new THREE.Color(kit.second), F.height), shorts: lam(new THREE.Color(gk ? '#20242c' : kit.shorts)), sock: lam(new THREE.Color(gk ? GK[team] : kit.socks)),
       glove: gk ? lam(0xffffff) : null, number: gk ? 1 : i + 2, shirtName: pl.name, lightNumber: !gk && shirt.getHSL({}).l < 0.62, sponsor: gk ? null : kit.sponsor, crest: kit.crest, gk, gloveColour: gk ? '#f4f4f4' : null,
-      kitColours: { shirt: '#' + shirt.getHexString(), second: kit.second, shorts: gk ? '#20242c' : kit.shorts, socks: gk ? GK[team] : kit.socks, pattern } };
+      kitColours: { shirt: '#' + shirt.getHexString(), second: kit.second, shorts: gk ? '#20242c' : kit.shorts, socks: gk ? GK[team] : kit.socks, pattern },
+      captain: !!pl.captain, sleeves: pl.sleeves ? '#' + shirt.getHexString() : null, handGloves: pl.handGloves || null };
     const f = set ? makeAthlete(F, set.A, set.hair, looks.geo, m) : makeFootballer(F, looks.geo, m);
     const u = f.userData;
     for (const k of Object.keys(u.w)) { u.w[k] = 0; if (u.act[k]) u.act[k].setEffectiveWeight(0); }
@@ -2677,6 +2868,7 @@ export async function athleteLab(container, { view = 'front', classic = false, c
   let tris = 0, calls = 0;
   return {
     figs: figs.map(x => ({ name: x.name, gk: x.gk, recipe: x.f.userData.athlete || null, hair: x.f.userData.hairStyle || null })),
+    objects: () => figs.map(x => x.f),                                     // (for checks in the browser)
     setView(v) { if (!/^faces/.test(v)) place(v); else view = v; draw(); },
     setClip(k) { for (const { f } of figs) { const u = f.userData, a2 = u.act[k] || u.act.idle; for (const x of Object.values(u.act)) { x.stop(); x.enabled = false; } a2.enabled = true; a2.reset(); a2.setLoop(THREE.LoopRepeat, Infinity); a2.setEffectiveWeight(1); a2.play(); u.labClip = u.act[k] ? k : 'idle'; if (u.labFace != null) f.rotation.y = u.labFace; labTurn(f); } draw(); },
     // Every player in his bind pose (no animation), to tell the model from the clips.

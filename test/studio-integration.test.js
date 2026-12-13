@@ -9,7 +9,7 @@ describe('Studio match integration', () => {
     const player = { id: 44, nation: 'Nigeria', position: 'ST', age: 17, look: LOOK.makeLook(44, 'Nigeria', 'ST'), studioProfile: { schemaVersion: 1, assetId: 'character_test', appearance: { skinTone: 'dark', hairStyle: 'short-curly-fade', eyeColour: 'brown', beardStyle: 'none', heightCm: 183, muscularity: 0.72 } } };
     const look = mergeForRenderer(player);
     expect(look.skin).toBe(5);
-    expect(look.hairStyle).toBe('fade');
+    expect(look.hairStyle).toBe('curls');            // short curls on a low fade (its own style since the appearance milestone)
     expect(look.heightCm).toBe(183);
     expect(look.build).toBeGreaterThanOrEqual(10);
   });

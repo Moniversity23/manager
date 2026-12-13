@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#1a2430}#v{position:fixed;inset:0}</style></head><body><div id="v"></div>
+<!-- Development page: the hairstyles and kit details added with the attribute and appearance milestone (dreadlocks, 360 waves, low and high fades, short curls, the captain's armband, long sleeves, gloves, boot colours). ?view=front|three|side|faces|faces-three -->
+<script type="module">
+import { athleteLab } from '../match3d.js';
+const q = new URLSearchParams(location.search);
+const squad = [
+  { name: 'Dreads A', captain: true, look: { skin: 6, hairStyle: 'dreads', hairCol: 0, beardStyle: 'stubble', head: 1, eyes: 0, brows: 2, heightCm: 184, build: 9, age: 26, faceSeed: 1101 } },
+  { name: 'Waves', look: { skin: 7, hairStyle: 'waves', hairCol: 0, beardStyle: 'none', head: 0, eyes: 0, brows: 1, heightCm: 178, build: 7, age: 22, faceSeed: 1202 } },
+  { name: 'Low fade', look: { skin: 3, hairStyle: 'lowFade', hairCol: 1, beardStyle: 'goatee', head: 2, eyes: 1, brows: 2, heightCm: 181, build: 8, age: 27, faceSeed: 1303 } },
+  { name: 'High fade', sleeves: true, look: { skin: 5, hairStyle: 'highFade', hairCol: 0, beardStyle: 'full', head: 3, eyes: 0, brows: 3, heightCm: 188, build: 11, age: 29, faceSeed: 1404 } },
+  { name: 'Curls', handGloves: '#15171c', sleeves: true, look: { skin: 4, hairStyle: 'curls', hairCol: 0, beardStyle: 'none', head: 1, eyes: 0, brows: 1, heightCm: 175, build: 6, age: 20, faceSeed: 1505 } },
+  { name: 'Buzz', look: { skin: 1, hairStyle: 'buzz', hairCol: 2, beardStyle: 'stubble', head: 0, eyes: 2, brows: 1, heightCm: 183, build: 8, age: 30, faceSeed: 1606 } },
+  { name: 'Dreads B', look: { skin: 5, hairStyle: 'dreads', hairCol: 1, beardStyle: 'goatee', head: 2, eyes: 0, brows: 1, heightCm: 179, build: 7, age: 24, faceSeed: 1707 } },
+  { name: 'Afro', look: { skin: 6, hairStyle: 'afro', hairCol: 0, beardStyle: 'none', head: 0, eyes: 0, brows: 2, heightCm: 186, build: 9, age: 23, faceSeed: 1808 } },
+];
+try { const lab = await athleteLab(document.getElementById('v'), { view: q.get('view') || 'front', squad, lod: q.get('lod') || 'full' }); window.LAB = lab; window.LAB_READY = true; }
+catch (e) { window.LAB_ERROR = String(e && e.stack || e); }
+</script></body></html>

@@ -133,14 +133,24 @@ describe('athletes: a player of his own', () => {
       const r = athleteRecipe({ ...lk, faceSeed: 5000 + i });
       seen.add(JSON.stringify(r.w));
       for (const [k, v] of Object.entries(r.w)) { expect(INDEX.targets, k).toContain(k); expect(v).toBeGreaterThan(0); expect(v).toBeLessThanOrEqual(1.35); }
-      if (r.hair) expect(INDEX.hair[r.hair], r.hair).toBeDefined(); else expect(lk.hairStyle).toBe('bald');
+      // A style without a loaded hair mesh is bald, or built on him: 360 waves (his scalp) and dreadlocks (made, not loaded).
+      if (r.hair) expect(INDEX.hair[r.hair], r.hair).toBeDefined(); else expect(['bald', 'waves', 'dreads']).toContain(lk.hairStyle);
+      if (lk.hairStyle === 'waves') expect(r.scalp.waves).toBe(1);
+      if (lk.hairStyle === 'dreads') expect(r.dreads).toBe(true);
       if (r.beard) expect(INDEX.beards).toContain(r.beard);
     });
     expect(seen.size).toBe(looks.length);
   });
 
   it('every hairstyle and beard of the game has its athlete version', () => {
-    for (const style of [...LOOK.HAIR, 'receding']) { const r = athleteRecipe({ skin: 3, hairStyle: style, heightCm: 180, build: 7 }); if (style === 'bald') expect(r.hair).toBeNull(); else expect(INDEX.hair[r.hair], style).toBeDefined(); }
+    for (const style of [...LOOK.HAIR, 'receding', 'lowFade', 'highFade']) {
+      const r = athleteRecipe({ skin: 3, hairStyle: style, heightCm: 180, build: 7 });
+      if (style === 'bald') expect(r.hair).toBeNull();
+      else if (style === 'waves') { expect(r.hair).toBeNull(); expect(r.scalp && r.scalp.waves).toBe(1); }      // painted on his scalp
+      else if (style === 'dreads') { expect(r.hair).toBeNull(); expect(r.dreads).toBe(true); }                  // built on his head bone
+      else expect(INDEX.hair[r.hair], style).toBeDefined();
+      if (/fade|curls/i.test(style)) expect(r.scalp && r.scalp.fade, style).toBeTruthy();                      // fades are cut on the hair and shaded on the scalp
+    }
     for (const b of LOOK.BEARD) { const r = athleteRecipe({ skin: 3, beardStyle: b, hairStyle: 'crop', heightCm: 180, build: 7 }); if (b === 'none') expect(r.beard).toBeNull(); else expect(INDEX.beards, b).toContain(r.beard); }
   });
 

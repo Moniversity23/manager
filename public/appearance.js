@@ -10,7 +10,8 @@
 // never break a match.
 (function (root) {
   const SKIN = { 'very-light': 0, light: 1, medium: 2, tan: 3, brown: 4, dark: 5, deep: 6, 'very-dark': 7 };
-  const HAIR = { crop: 'crop', buzz: 'buzz', afro: 'afro', curly: 'curly', 'short-curly-fade': 'fade', swept: 'swept', long: 'long', mohawk: 'mohawk', bald: 'bald', fade: 'fade', twists: 'twists', receding: 'receding' };
+  const HAIR = { crop: 'crop', buzz: 'buzz', afro: 'afro', curly: 'curly', 'short-curly-fade': 'curls', swept: 'swept', long: 'long', mohawk: 'mohawk', bald: 'bald', fade: 'fade', twists: 'twists', receding: 'receding',
+    'low-fade': 'lowFade', 'high-fade': 'highFade', waves: 'waves', dreads: 'dreads' };
   const HAIR_COL = { black: 0, 'dark-brown': 1, brown: 2, 'light-brown': 3, blond: 4, ginger: 5, grey: 0 };
   const EYES = { brown: 0, 'dark-brown': 0, black: 0, hazel: 1, blue: 2, grey: 2, green: 3 };
   const BEARD = { none: 'none', stubble: 'stubble', goatee: 'goatee', full: 'full', moustache: 'moustache', 'chin-strap': 'chin strap' };

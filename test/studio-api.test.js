@@ -46,7 +46,7 @@ describe('Player Studio — appearance merge for the renderer', () => {
     const q = { ...p, studioProfile: createProfile({ playerId: p.id, assetId: 'character_t1', appearance: { skinTone: 'very-dark', hairStyle: 'short-curly-fade', beardStyle: 'chin-strap', eyebrowShape: 'thick', heightCm: 191, weightKg: 90, jaw: 0.9, legLength: 0.8, muscularity: 0.9 } }) };
     const look = mergeForRenderer(q);
     expect(look.skin).toBe(7);
-    expect(look.hairStyle).toBe('fade');
+    expect(look.hairStyle).toBe('curls');            // short curls on a low fade (its own style since the appearance milestone)
     expect(look.beardStyle).toBe('chin strap');
     expect(look.brows).toBe(3);
     expect(look.heightCm).toBe(191);
