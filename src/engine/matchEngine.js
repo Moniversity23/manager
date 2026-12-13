@@ -13,6 +13,7 @@
 const { clamp, round2, positionAbility, buildSlotMap, POS_COMPAT } = require('../utils');
 const { pickXI, pickBench, slotScore } = require('./selection');
 const TL = require('./timeline');
+const ATTR = require('../attributes');
 
 const TACTIC_MATRIX = {
   high_press: { high_press: 1.0, counter: 0.95, possession: 1.05, low_block: 1.03 },
@@ -107,9 +108,23 @@ const SHOOT_W = { ST: 5, CF: 5, LW: 3, RW: 3, CAM: 3, CM: 1.4, CDM: 0.7, LB: 0.6
 const ASSIST_W = { CAM: 3, LW: 3, RW: 3, CM: 2.4, ST: 1.6, CF: 1.6, LB: 1.3, RB: 1.3, CDM: 1, CB: 0.4, GK: 0.1 };
 
 // ── helpers ───────────────────────────────────────────────────────
+// The detailed attributes a match asks for, worked out once per player per match (a week asks about
+// a quarter of a million times otherwise). Kept outside the match object, so saves never carry them.
+const MEMO = new WeakMap();
+function memo(m, p) {
+  let mm = MEMO.get(m); if (!mm) MEMO.set(m, mm = new Map());
+  let e = mm.get(p.id); if (!e) mm.set(p.id, e = {});
+  return e;
+}
+const shootWeight = (m, p) => { const e = memo(m, p); return e.sw ?? (e.sw = 0.5 + (0.7 * ATTR.get(p, 'finishing') + 0.3 * ATTR.get(p, 'offTheBall')) / 100); };
+const finishAdj = (m, p) => { const e = memo(m, p); return e.fa ?? (e.fa = 0.85 + (0.6 * ATTR.get(p, 'finishing') + 0.25 * ATTR.get(p, 'composure') + 0.15 * ATTR.get(p, 'shotPower')) / 400); };
+const assistWeight = (m, p) => { const e = memo(m, p); return e.aw ?? (e.aw = 0.5 + (ATTR.get(p, 'shortPassing') + ATTR.get(p, 'throughBalls') + ATTR.get(p, 'vision') + ATTR.get(p, 'crossing')) / 400); };
+const keeperRating = (m, p) => { const e = memo(m, p); return e.gk ?? (e.gk = ATTR.positionRating(p, 'GK')); };
+
+// How fast he tires: stamina and natural fitness from his detailed profile (src/attributes.js). An
+// average player drains as before; a tireless one about a quarter slower, a poor one faster.
 function drainFactor(p) {
-  const a = p.attributes;
-  return clamp(1 - 0.005 * (a.workRate - 50) - 0.003 * (a.strength - 50), 0.55, 1.3);
+  return clamp(1 - 0.0055 * (ATTR.get(p, 'stamina') - 50) - 0.0025 * (ATTR.get(p, 'naturalFitness') - 50), 0.55, 1.3);
 }
 
 function sideClub(m, key, ctx) { return ctx.getClub(m[key].clubId); }
@@ -278,21 +293,24 @@ function playSegment(m, from, to, ctx) {
     const nShots = rng.poisson(xgSeg / SHOT_XG * mods[key].vol * mods[oppKey].concVol);
     const gkSlot = opp.onPitch.find(s => s.slot === 'GK');
     const gk = gkSlot ? ctx.getPlayer(gkSlot.playerId) : null;
-    const keeperAdj = gk ? clamp(1 - (positionAbility(gk, 'GK') - 55) / 400, 0.88, 1.15) : 1.35;
+    // The keeper by his goalkeeping (diving, reflexes, handling, positioning, one-on-ones …: src/attributes.js).
+    const keeperAdj = gk ? clamp(1 - (keeperRating(m, gk) - 55) / 400, 0.88, 1.15) : 1.35;
     for (let i = 0; i < nShots; i++) {
-      const shooter = pickWeighted(rng, side.onPitch, ctx, SHOOT_W, p => (0.5 + p.attributes.finishing / 100) * piFactor(side, p.id, 's'));
+      // Who gets the chance: finishers who find space (finishing, off-the-ball movement).
+      const shooter = pickWeighted(rng, side.onPitch, ctx, SHOOT_W, p => shootWeight(m, p) * piFactor(side, p.id, 's'));
       if (!shooter) break;
       const sp = ctx.getPlayer(shooter.playerId);
       const q = SHOT_XG * rng.float(0.3, 1.7) * mods[key].qual * mods[oppKey].concQual;
       side.shots++;
       side.xg += q;
-      const finisherAdj = 0.85 + sp.attributes.finishing / 400;
+      // Whether he scores: finishing first, then composure and the power behind the shot.
+      const finisherAdj = finishAdj(m, sp);
       if (rng.chance(clamp(q * finisherAdj * keeperAdj, 0.005, 0.85))) {
         side.goals++;
         const minute = rng.int(from + 1, to);
         let assistId = null;
         if (rng.chance(0.7)) {
-          const a = pickWeighted(rng, side.onPitch, ctx, ASSIST_W, p => (0.5 + (p.attributes.passing + p.attributes.vision) / 200) * piFactor(side, p.id, 'a'), sp.id);
+          const a = pickWeighted(rng, side.onPitch, ctx, ASSIST_W, p => assistWeight(m, p) * piFactor(side, p.id, 'a'), sp.id);
           assistId = a ? a.playerId : null;
         }
         m.events.push({ min: minute, type: 'goal', side: key, playerId: sp.id, assistId, xg: round2(q) });
@@ -310,7 +328,8 @@ function playSegment(m, from, to, ctx) {
     const intensity = (TACTIC_INTENSITY[side.tactic] || 1) * instrMods(m, key, ctx).fatigue;
     for (const s of [...side.onPitch]) {
       const p = ctx.getPlayer(s.playerId);
-      p.fitness = clamp(p.fitness - DRAIN_PER_MIN * intensity * drainFactor(p) * len, 0, 100);
+      const me = memo(m, p);
+      p.fitness = clamp(p.fitness - DRAIN_PER_MIN * intensity * (me.dr ?? (me.dr = drainFactor(p))) * len, 0, 100);
       const risk = 0.0011 * (0.5 + p.injuryRisk / 15) * (1 + Math.max(0, 75 - p.fitness) / 25) * (len / 15);
       if (rng.chance(risk)) {
         const inj = injure(ctx, p);
@@ -442,14 +461,15 @@ function playSecondHalf(m, ctx, from = 45) {
 function shootout(m, ctx) {
   const rng = ctx.rng;
   const takers = key => m[key].onPitch.map(s => ctx.getPlayer(s.playerId))
-    .sort((a, b) => b.attributes.finishing - a.attributes.finishing);
+    .sort((a, b) => ATTR.get(b, 'penalties') - ATTR.get(a, 'penalties'));      // the best penalty takers first
   const keeper = key => { const s = m[key].onPitch.find(x => x.slot === 'GK'); return s ? ctx.getPlayer(s.playerId) : null; };
   const order = { home: takers('home'), away: takers('away') };
   const score = { home: 0, away: 0 };
   const kick = (key, i) => {
     const t = order[key][i % Math.max(order[key].length, 1)];
     const gk = keeper(key === 'home' ? 'away' : 'home');
-    const pr = clamp(0.74 + ((t ? t.attributes.finishing : 50) - 60) / 400 - ((gk ? positionAbility(gk, 'GK') : 40) - 60) / 500, 0.5, 0.92);
+    const gkPen = gk ? 0.6 * ATTR.get(gk, 'penaltySaving') + 0.4 * ATTR.get(gk, 'reflexes') : 40;
+    const pr = clamp(0.74 + ((t ? ATTR.get(t, 'penalties') : 50) - 60) / 400 - (gkPen - 60) / 500, 0.5, 0.92);
     if (rng.chance(pr)) score[key]++;
   };
   for (let i = 0; i < 5; i++) { kick('home', i); kick('away', i); }

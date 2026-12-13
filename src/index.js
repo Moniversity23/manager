@@ -10,7 +10,7 @@
 
 const DATA = require('./data/world.json');
 const { RNG, hashString, clamp, buildSlotMap, positionAbility, wageFor, TACTICS, FORMATIONS, TRAINING_FOCUS, FORMATION_SLOTS, FORMATION_LAYOUT, POS_ALL } = require('./utils');
-const { Player, Club, applyYouthCaps } = require('./models');
+const { Player, Club, applyYouthCaps, preferredFoot } = require('./models');
 const { pickXI, pickBench, isAvailable, countAvailable } = require('./engine/selection');
 const ME = require('./engine/matchEngine');
 const DEV = require('./engine/developmentEngine');
@@ -33,6 +33,7 @@ const CH = require('./engine/challengeEngine');
 const H = require('./engine/historyEngine');
 const TL = require('./engine/timeline');
 const LOOK = require('./look');
+const ATTR = require('./attributes');
 const { mergeForRenderer } = require('./studio/appearanceService');
 const KITS = require('./studio/kits');
 const REGIONAL = require('./engine/regionalEngine');
@@ -1500,6 +1501,21 @@ class GameWorld {
     return { ok: true, player: row, own, agent: { name: agent.name, style: agent.style }, scouting: sc ? { weeksLeft: SCOUT.weeksToReport(this, p, me) } : null,
       blocked: (p.talksBlockedUntil || 0) > this._absWeek(), caps: p.history.caps || 0, intlGoals: p.history.intlGoals || 0,
       askFee: club && !own ? this._offerProfile(p, club, me).askFee : null, releaseClause: p.releaseClause || null, promise: p.promise || null };
+  }
+
+  // The full attribute profile (src/attributes.js) for the profile screen: five groups of 1–100
+  // attributes, a rating for every position, the positions he can also play, his body and his feet.
+  // A player the manager has not fully scouted is shown as the scouts see him (rounded, or hidden).
+  playerAttributes(id) {
+    const p = this.players.get(id);
+    if (!p) return { ok: false, status: 404, error: 'Player not found' };
+    const me = this.club(), known = SCOUT.knowledge(this, p, me);
+    const prof = ATTR.profile(p), ratings = ATTR.positionRatings(p, ATTR.flat(prof));
+    const step = known >= 100 ? 1 : known >= 80 ? 2 : known >= 55 ? 4 : 6;
+    const foot = preferredFoot(p);
+    return { ok: true, id: p.id, known, groups: ATTR.fogged(prof, known), labels: ATTR.LABEL,
+      positions: known < 30 ? null : Object.fromEntries(Object.entries(ratings).map(([k, v]) => [k, clamp(Math.round(v / step) * step, 1, 99)])),
+      secondary: known < 30 ? [] : ATTR.secondaryPositions(p, ratings), body: ATTR.body(p), foot, weakFoot: known < 50 ? null : ATTR.weakFoot(p, foot) };
   }
 
   // ── dressing room ───────────────────────────────────────────────

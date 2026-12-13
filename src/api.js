@@ -295,6 +295,7 @@ function createApi({ store, stateHash, randomSeed, log = console, now = () => ne
   route('POST', '/api/scout/player', action(b => world.scoutPlayer(Number(b.playerId))), { world: true });
   route('POST', '/api/scout/cancel', action(b => world.cancelScouting(Number(b.playerId))), { world: true });
   route('GET', /^\/api\/player\/(\d+)$/, read((b, m) => world.playerDetail(Number(m[1]))), { world: true });
+  route('GET', /^\/api\/player\/(\d+)\/attributes$/, read((b, m) => world.playerAttributes(Number(m[1]))), { world: true });
   route('POST', '/api/negotiate', async (m, b, q) => (b.dryRun ? world.negotiationTerms(Number(b.playerId)) : action(x => world.negotiate(Number(x.playerId), x))(m, b, q)), { world: true });
   route('POST', '/api/talk', action(b => world.playerTalk(Number(b.playerId), b.kind)), { world: true });
   route('POST', '/api/team-talk', action(b => world.teamTalk(b.kind)), { world: true });

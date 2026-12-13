@@ -6,6 +6,10 @@ const ME = require('../src/engine/matchEngine');
 const TL = require('../src/engine/timeline');
 
 // Plays n matches of the same pairings in a fresh world, with the home side's instructions set.
+// Both squads start each match fresh, as after a normal week's recovery: without that, 60 matches
+// back to back pile up fatigue (each club plays six times with no rest), and that, not the tempo,
+// decided the shot counts (measured over 120 matches: fast tempo then had fewer home shots even
+// before the detailed attributes; with recovery it has more on every seed tried: 909, 101, 202, 303).
 function series(instructions, n = 60, seed = 909) {
   const w = new GameWorld({ seed, startCountry: 'England' });
   const clubs = w.clubs.filter(c => c.division === 1);
@@ -13,6 +17,7 @@ function series(instructions, n = 60, seed = 909) {
   for (let i = 0; i < n; i++) {
     const home = clubs[i % 10], away = clubs[10 + (i % 10)];
     home.instructions = instructions;
+    for (const c of [home, away]) for (const p of c.squad) p.fitness = 100;
     const { match, result } = ME.playMatch(w.matchCtx(), { id: `ins-${i}`, comp: 'league', compName: 'T', week: 1, home, away, recordShots: true });
     out.push({ match, result, home, away, w });
   }

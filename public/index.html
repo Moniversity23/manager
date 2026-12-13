@@ -611,6 +611,16 @@ details summary{cursor:pointer;color:var(--dim)}
 .rq:last-child{border-bottom:0}
 @media(max-width:768px){.biz-grid{grid-template-columns:minmax(0,1fr)}.legends{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Player attributes (profile) */
+.pa-body{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.pa-tabs{display:flex;gap:4px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+.pa-tabs button{padding:5px 10px;border:1px solid var(--bd);border-radius:8px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.pa-tabs button.on{border-color:var(--ac);color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,transparent)}
+.pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:3px 18px}
+.pa-row{display:grid;grid-template-columns:minmax(0,1fr) 70px 26px;align-items:center;gap:8px;font-size:12px;padding:2px 0}
+.pa-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa-bar{height:5px;border-radius:3px;background:var(--s3);overflow:hidden}.pa-bar i{display:block;height:100%;border-radius:3px}
+.pa-row b{font-family:var(--fm);font-size:12px;text-align:right}
 /* Cinematic match: the 3D match fills the screen like a TV broadcast; the controls float over the
    picture and fade while you watch (any touch, click or mouse movement brings them back); stats and
    events open in a side panel. On a phone held upright the picture sits on top and the rest below. */
@@ -2454,6 +2464,7 @@ async function showPlayer(id){
     ${extra ? `<div class="small dim" style="margin-bottom:10px">Agent: <b style="color:var(--tx)">${esc(extra.agent.name)}</b> (${esc(extra.agent.style)}) · ${extra.caps} caps${extra.askFee ? ` · asking price ~${money(extra.askFee)}` : ''}${extra.blocked ? ' · <b style="color:var(--rd)">talks blocked</b>' : ''}</div>` : ''}
     <div class="g4" style="margin-bottom:12px">${[['Condition', p.fit + '%'], ['Morale', p.mor], ['Contract', p.contractYears + ' yr'], ['Value', money(p.marketValue)], ['Career apps', p.apps + (p.subApps ? '+' + p.subApps : '')], ['Goals', p.goals], ['Assists', p.assists], ['Wage', money(p.weeklyWage) + '/wk']].map(([l, v]) => `<div class="kpi"><div class="kpi-v" style="font-size:15px">${v}</div><div class="kpi-l">${l}</div></div>`).join('')}</div>
     ${p.loan && p.loan.option && p.loan.parentClubId !== STATE.clubId && (STATE.squad || []).some(x => x.id === p.id) ? `<div class="banner or small">On loan with an option to buy for ${money(p.loan.option.fee)} — valid until the loan ends. <button class="btn bp bxs" onclick="exerciseOption(${p.id})">Buy him now</button></div>` : ''}
+    <div id="plAttrs"></div>
     ${profileExtras(p)}
     ${playerStatsCard(p)}
     <div id="plHonours"></div>
@@ -2467,6 +2478,39 @@ async function showPlayer(id){
     <button class="btn bg bsm" onclick="promptRename('player', ${p.id}, '${esc(p.name).replace(/'/g, "\'")}')">Rename</button>
     <button class="btn bg bsm" onclick="closeMo('genMo')">Close</button></div>`;
   loadHonours(p.id);
+  loadAttributes(p.id);
+}
+// The full attribute profile (src/attributes.js): five groups of 1–100 attributes in tabs, his body
+// and feet, and a rating for every position. Unscouted players show what the scouts know.
+const PA_TABS = [['technical', 'Technical'], ['physical', 'Physical'], ['mental', 'Mental'], ['goalkeeping', 'Goalkeeping'], ['personality', 'Personality']];
+let PA = null;
+async function loadAttributes(id){
+  const box = document.getElementById('plAttrs'); if (!box) return;
+  const r = await api(`/api/player/${id}/attributes`);
+  if (!r || !r.ok || !document.getElementById('plAttrs')) return;
+  const isGK = r.positions && r.positions.GK >= Math.max(...Object.entries(r.positions).filter(([k]) => k !== 'GK').map(([, v]) => v));
+  PA = { r, tab: isGK ? 'goalkeeping' : 'technical' };
+  paRender();
+}
+function paTone(v){ return v >= 80 ? 'var(--gold)' : v >= 70 ? 'var(--gr)' : v >= 55 ? 'var(--tx)' : v >= 40 ? 'var(--or)' : 'var(--rd)'; }
+function paRender(){
+  const box = document.getElementById('plAttrs'); if (!box || !PA) return;
+  const { r, tab } = PA, b = r.body || {};
+  const stars = n => n == null ? '?' : `<b style="color:var(--gold);letter-spacing:1px">${'★'.repeat(n)}</b><span style="opacity:.28;letter-spacing:1px">${'★'.repeat(5 - n)}</span>`;
+  const chips = [`${b.heightCm} cm`, `${b.weightKg} kg`, b.bodyType, `${b.bodyFat}% body fat`, `${r.foot === 'Both' ? 'Two-footed' : r.foot + ' foot'}`].map(x => `<span class="chip" style="cursor:default">${esc(String(x))}</span>`);
+  const bodyRow = `<div class="pa-body">${chips.join('')}<span class="chip" style="cursor:default" title="Weak foot, 1–5">Weak foot ${stars(r.weakFoot)}</span></div>`;
+  if (!r.groups) { box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Attributes</div>${bodyRow}<div class="small dim">Scout him to see his attributes (your scouts know ${r.known}% about him).</div></div>`; return; }
+  const tabs = PA_TABS.filter(([k]) => r.groups[k]);
+  const vals = r.groups[tab] || {};
+  const rows = Object.entries(vals).map(([k, v]) => `<div class="pa-row"><span class="pa-l">${esc(r.labels[k] || k)}</span><span class="pa-bar"><i style="width:${v}%;background:${paTone(v)}"></i></span><b style="color:${paTone(v)}">${v}</b></div>`).join('');
+  const pos = r.positions ? Object.entries(r.positions).sort((x, y) => y[1] - x[1]) : [];
+  const best = pos.length ? pos[0][1] : 0;
+  box.innerHTML = `<div class="card" style="padding:10px;margin-bottom:12px"><div class="ch" style="margin-bottom:6px">Attributes <span class="small dim">1–100${r.known < 100 ? ` · as your scouts see him (${r.known}% known)` : ''}</span></div>
+    ${bodyRow}
+    <div class="pa-tabs">${tabs.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" onclick="PA.tab='${k}';paRender()">${l}</button>`).join('')}</div>
+    <div class="pa-grid">${rows}</div>
+    ${pos.length ? `<div class="ch" style="margin:10px 0 6px">Position ratings</div><div class="hs-grid">${pos.map(([k, v]) => `<span class="chip" style="cursor:default;${v === best ? 'border-color:var(--ac);color:var(--ac)' : v >= best - 4 ? 'border-color:var(--gr)' : ''}">${k} <b>${v}</b></span>`).join('')}</div>
+    ${r.secondary && r.secondary.length ? `<div class="small dim mt4">Can also play: <b style="color:var(--tx)">${r.secondary.join(', ')}</b></div>` : ''}` : ''}</div>`;
 }
 
 // The profile's statistics: this season (with the match-by-match detail from your matches) and his career.
