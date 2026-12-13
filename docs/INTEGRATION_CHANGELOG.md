@@ -1137,6 +1137,26 @@ And the world field `managers`. A save made before this section loads with none 
   the timeline, and the runner is not guaranteed to be visibly past the last defender. Recorded
   commentary has no new lines, so with the recorded voice these are captions only.
 
+## Broadcast graphics: line-ups, lower thirds, half-time and full-time cards (2026-12-13)
+* **Before:** the match opened with a 3.4 s fly-over and a "VS" card; a goal flashed "GOAL!" with the
+  scorer; cards, substitutions and injuries were captions and the stadium announcer only; a half
+  ended straight into the half-time board or the report.
+* **Change** (`public/index.html`, styles `.mv-lt`, `.xi-*`, `.ht-*`):
+  * **Starting XIs:** at 1× and 2× the pre-match fly-over slows to 10.4 s and, after the VS card,
+    shows each team's XI on a pitch in its formation (shirt numbers, surnames, the captain marked,
+    the formation named). Tap skips it, as before; at 4× the short intro is unchanged.
+  * **Lower thirds** in the team's colour, one at a time, bottom left: the goal (minute, number,
+    scorer, assist, score) after the GOAL flash; yellow, second yellow and red cards; injuries;
+    substitutions (on and off, with numbers). Minutes in added time read 45+2', 90+3'. On a phone
+    the caption and radar step aside while one is up.
+  * **Half-time and full-time card** over the picture: score, scorers with minutes, and bars for
+    possession, shots, shots on target, expected goals and corners. It stays 5 s (6.5 s at full
+    time) or until tapped; at 8× and when skipping, matches go straight on.
+  * Both formations now reach the first-half view (`sideFormations` in `halftimeView`; the
+    existing `formations` key there is the list the board offers).
+* **Checked:** headless Chrome at 1280×720 and on a 390×844 phone (portrait): line-ups, lower
+  thirds and the half-time card fit the picture.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.

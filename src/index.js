@@ -2348,7 +2348,7 @@ class GameWorld {
       events: m.events.slice().sort((a, b) => a.min - b.min).map(e => ({ min: e.min, side: e.side, type: e.type,
         playerId: e.playerId ?? e.onId, offId: e.offId, xg: e.xg, outcome: e.outcome,
         text: e.type === 'goal' ? `⚽ ${name(e.playerId)}` : e.type === 'injury' ? `🏥 ${name(e.playerId)} injured` : e.type === 'shot' ? `🎯 ${name(e.playerId)} — ${e.outcome === 'saved' ? 'saved' : 'off target'}` : e.type === 'yellow' ? `🟨 ${name(e.playerId)} booked` : e.type === 'red' ? `🟥 ${name(e.playerId)} sent off` : `🔁 ${name(e.onId)} on for ${name(e.offId)}` })),
-      lineups: this._lineups(m),
+      lineups: this._lineups(m), sideFormations: { home: m.home.formation, away: m.away.formation },   // (formations: the list the board offers)
       timeline: TL.pack(m), ts: TL.summary(m),
       tactic: side.tactic, formation: side.formation, instructions: side.instr || ME.normInstr(null), playerInstructions: side.pinstr || {}, subsUsed: side.subsUsed, maxSubs: ME.MAX_SUBS,
       onPitch: side.onPitch.map(s => ({ slot: s.slot, slotKey: s.slotKey, playerId: s.playerId, name: name(s.playerId), position: p(s.playerId).position, fit: Math.round(p(s.playerId).fitness), ovr: p(s.playerId).currentAbility, rating: positionAbility(p(s.playerId), s.slot) })),
