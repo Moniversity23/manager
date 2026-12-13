@@ -47,6 +47,11 @@
       tackle: ['Strong tackle from {player}.', 'Won back by {player} with a good challenge.', '{player} times that tackle perfectly.'],
       interception: ['{player} reads it and intercepts.', 'Cut out by {player}.', 'Good anticipation from {player}.'],
       keepball: ['{club} keeping it nicely: {n} passes in this move.', 'Patient from {club}. That is {n} passes now.', '{club} are passing them around, {n} in a row.'],
+      // Set pieces and the assistant's flag (corners and offsides in the match timeline).
+      corner: ['Corner to {club}.', "It's gone behind. Corner, {club}.", '{player} jogs over to take the corner.', 'A corner for {club} here.'],
+      cornerClear: ['Headed clear by {player}.', 'And {player} gets it away.', 'Cleared by {player}.', '{player} rises highest and clears.'],
+      cornerClaim: ['{keeper} comes and claims it.', 'Safe hands from {keeper}.', '{keeper} plucks it out of the air.'],
+      offside: ["The flag's up. {player} was offside.", '{player} went too early. Offside.', 'Offside against {player}.', "{player} is flagged. He'd gone a yard too soon."],
     },
   };
   // Stadium announcer (the PA): spoken more slowly with a different voice, after a chime.
@@ -62,8 +67,8 @@
       full: 'Full-time: {home} {hs}, {away} {as}. Thank you for your support, and have a safe journey home.',
     },
   };
-  const PRIORITY = { goal: 10, score: 9, full: 9, half: 8, red: 8, woodwork: 7, save: 7, punch: 7, shot: 6, miss: 6, sub: 5, yellow: 5, injury: 5, kickoff: 5, kickoff2: 5, replay: 4, attack: 4, late: 3, through: 3, cross: 3, keepball: 2, dribble: 2, tackle: 2, interception: 2, longball: 1, build: 1 };
-  const COOLDOWN = { build: 14, attack: 7, shot: 1, late: 60, dribble: 12, cross: 8, through: 10, longball: 16, tackle: 12, interception: 12, keepball: 25 };
+  const PRIORITY = { goal: 10, score: 9, full: 9, half: 8, red: 8, woodwork: 7, save: 7, punch: 7, shot: 6, miss: 6, sub: 5, yellow: 5, injury: 5, kickoff: 5, kickoff2: 5, replay: 4, attack: 4, late: 3, through: 3, cross: 3, corner: 4, offside: 4, cornerClear: 2, cornerClaim: 2, keepball: 2, dribble: 2, tackle: 2, interception: 2, longball: 1, build: 1 };
+  const COOLDOWN = { build: 14, attack: 7, shot: 1, late: 60, dribble: 12, cross: 8, through: 10, longball: 16, tackle: 12, interception: 12, keepball: 25, corner: 8, offside: 10, cornerClear: 10, cornerClaim: 10 };
   const IMPORTANT_FAST = new Set(['goal', 'score', 'full', 'half', 'red', 'kickoff', 'kickoff2']);
   let opts = { lang: 'en', speech: true, captions: true, commentary: true, announcer: true, volume: 0.9, paVolume: 0.8, speed: 1, voice: 'recorded' };
   let caption = () => {}, onSpeak = () => {};

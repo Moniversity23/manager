@@ -84,6 +84,32 @@ describe('authoritative match timeline', () => {
     expect(ev.some(x => x.e.kind === 'take-on' && x.e.by != null)).toBe(true);
   });
 
+  it('corners and offsides: at real-football rates, each corner from a shot that went behind and each offside from a pass', () => {
+    const per = k => games.reduce((n, g) => n + g.result.ts[k][0] + g.result.ts[k][1], 0) / games.length;
+    expect(per('corners')).toBeGreaterThan(5); expect(per('corners')).toBeLessThan(14);       // top leagues: about 10 a match
+    expect(per('offsides')).toBeGreaterThan(1.5); expect(per('offsides')).toBeLessThan(7);    // about 3 to 4
+    for (const { match } of games) {
+      const ev = match.tl.events;
+      ev.forEach((e, i) => {
+        if (e.type === 'CORNER') {
+          // the shot it came from was the same side's, saved (not held) or off target; the taker had the ball
+          const shot = ev.slice(0, i).reverse().find(x => x.type === 'SHOT');
+          expect(shot && shot.side, e.id).toBe(e.side);
+          expect(['saved', 'off'], e.id).toContain(shot.out);
+          const next = ev.slice(i + 1).find(x => x.type === 'PASS');
+          expect(next && next.pid, e.id).toBe(e.pid);
+          expect(next.kind).toBe('cross');
+          // corners are taken from the flag at the end the side attacks
+          expect(e.from[0]).toBe(e.side === 'home' ? 1 : 0);
+        }
+        if (e.type === 'OFFSIDE') {
+          const fk = ev.slice(i + 1).find(x => x.type === 'FREE_KICK');
+          expect(fk && fk.side, e.id).not.toBe(e.side);   // the free kick goes the other way
+        }
+      });
+    }
+  });
+
   it('in the engine itself, nobody acts after a red card or an injury, and a second yellow follows the first', () => {
     const all = [...games, ...playMany(5, 25, { knockout: true })];
     let checked = 0;

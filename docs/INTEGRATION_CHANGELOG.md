@@ -1070,6 +1070,73 @@ And the world field `managers`. A save made before this section loads with none 
   390 × 844 on Low, Pitch-side camera, window mode and the highlights reel; no console errors.
 * **Not measured:** frame rate on a real phone or GPU.
 
+## Footballer attributes: 76 ratings on 1–100, used by the engine and shown on the profile (2026-12-13)
+* **Before:** a player had eight stored core ratings (pace, shooting, passing, dribbling, defending,
+  strength, vision, work rate) and an overall. Nothing finer existed for the engine or the screen.
+* **Change:** `src/attributes.js` derives 76 ratings in five groups (technical 21, physical 14,
+  mental 17, goalkeeping 15, personality 9) from the stored core ratings, height and build, age,
+  position, personality and a fixed per-player offset. Nothing new is stored, so every existing
+  save gets them, the same every time. It also gives position-by-position ratings, secondary
+  positions, weight, body type, weak foot (1–5) and a compact play profile for the match view.
+  * **Engine** (`src/engine/matchEngine.js`): who shoots (finishing, off the ball), how often it goes
+    in (finishing, composure, shot power), who assists (passing range, vision, crossing), keepers
+    (a goalkeeping rating), shootouts (penalties against penalty saving) and how fast players tire
+    (stamina, natural fitness). Team strength is still `positionAbility`, unchanged.
+  * **Profile:** an attributes card with tabs, bars, weak-foot stars and position ratings; what you
+    have not scouted is hidden. `GET /api/player/:id/attributes`.
+* **Cost:** a simulated week went from about 170 ms to about 205 ms (per-match memo and an id-keyed
+  cache keep it there). 13,789 players profile in 0.37 s.
+* **Tests:** `test/attributes.test.js` (9): ranges, determinism, keepers best in goal, correlation
+  of position rating with overall (0.93), engine effects. `test/instructions.test.js` now restores
+  fitness between its 60 back-to-back matches (accumulated fatigue, not tempo, was deciding it).
+
+## Footballer appearance and attribute-driven 3D play (2026-12-13)
+* **Change:**
+  * **Hair:** 360 waves, low fade, high fade, tight curls and dreadlocks join the existing styles
+    (cropped, swept, curly, afro, long, twists, mohawk, buzz, receding, bald). Waves and fades are
+    painted on the scalp; dreadlocks are real locks that follow the head and hang. New looks come
+    from one extra draw after all the others, so every existing player keeps his face and hair
+    (`test/looks.test.js` compares 2,500 players against the old code).
+  * **Kit:** the captain's armband (club captain if he starts, else the starter with the most
+    leadership), long sleeves (keepers often; outfield players in the cold), gloves in the cold and
+    snow, and boot colours from a palette.
+  * **Play:** each player's speed, acceleration and tiring in the match view come from his
+    attributes; a poor first touch can run away from him; a keeper's dive reaches by his diving;
+    shots curl and carry by technique and power; tired players stand with hands on hips.
+* **Files:** `src/look.js`, `public/match3d.js` (scalp shader, `dreadsGeometry`, `armbandGeometry`,
+  `fadeHairMaterial`, `boneSkinned`), `public/index.html` (`ppOf`, `firstTouch`), `src/index.js`
+  (`pp` and captain in line-ups), studio hair options, `public/dev/looks-lab.html`.
+
+## Corners and offsides (2026-12-13)
+* **Before:** a parried save was always held by the keeper or went for nothing, a miss was always a
+  goal kick, and the timeline had no offsides. Live stats and the report had no corners or offsides.
+* **Change:**
+  * **Timeline** (`src/engine/timeline.js`, new types `CORNER` and `OFFSIDE` appended at the end):
+    a save pushed round the post (not held) is usually a corner, and a miss off a defender sometimes
+    is. A wide player or midfielder of the attacking side takes it from the flag on the side the ball went out; the
+    defence heads it clear or the keeper claims it. Only when it fits before the next engine event,
+    so subs and cards stay in order. In the final third a forward can be caught offside: the pass
+    to him, the flag, and a free kick to the other side where he was. Over 320 matches: about 9
+    corners and 4 offsides a match (top leagues: about 10 and 3–4).
+  * **Match view:** the ball goes behind, a ball boy throws it to the flag, and the timeline's taker
+    runs over (the corner waits for him; the clock waits for the corner). The best in the air go
+    to the near post, far post, six-yard box and penalty spot, two stay back; defenders mark them
+    goal-side with the keeper on his line and a man on the near post. The delivery is an in-swinger
+    or a gentler out-swinger that stays on the pitch; then the defender's header clear or the
+    keeper's claim (in 3D he goes up for it). For an offside the assistant in that half stops and
+    raises his flag, and the whistle goes.
+  * **Stats and commentary:** corners and offsides in the live stats panel and the match report;
+    captions for the corner, the clearance, the claim and the flag.
+* **Tests:** `test/timeline.test.js` adds rates and structure (each corner from the same side's
+  saved or missed shot, taken by the man who crosses it, from the right end; each offside followed
+  by a free kick the other way). `test/universe.test.js` keeps the board patient in its two-season
+  run, because a sacking there depends on every detail of results (about one start in ten is
+  sacked within two seasons).
+* **Limits:** a corner never leads to a shot or a goal, because the engine decides every shot and
+  these corners come after shots; no short corners. The offside line is not drawn: the flag follows
+  the timeline, and the runner is not guaranteed to be visibly past the last defender. Recorded
+  commentary has no new lines, so with the recorded voice these are captions only.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.

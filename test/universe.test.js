@@ -280,7 +280,12 @@ describe('AI managers and the living world', () => {
 
   it('two seasons of the world: managers, legends, records and the career stage hold together', () => {
     const w = fresh(542);
-    w.stepSeason(); w.stepSeason();
+    // Two full seasons in the same job. The board is kept patient: whether this club sacks its
+    // manager depends on its results, and so on every detail of the match engine and its timeline
+    // (about one start in ten is sacked within two seasons); that is not what this test is about.
+    const seasonInJob = () => { let out; do { w.club().boardTrust = Math.max(w.club().boardTrust ?? 50, 60); out = w.stepWeek({}); } while (!out.seasonComplete); };
+    seasonInJob(); seasonInJob();
+    expect(w.manager.status).not.toBe('sacked');
     const M = w.managers;
     expect(Object.keys(M.byId).length).toBeGreaterThan(50);
     for (const c of w.clubs) if (c.id !== w.club().id && c.id !== w.manager.ownedClubId) expect(MGR.of(w, c)).toBeTruthy();

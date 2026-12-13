@@ -34,7 +34,7 @@ const slide = v => { if (v == null || v === '') return 0; const n = typeof v ===
 const instrOf = (m, side) => { const x = m[side].instr || {}; return { line: slide(x.line), width: slide(x.width), tempo: slide(x.tempo), passing: slide(x.passing) }; };
 const tempoGap = t => (t > 0 ? 1 - 0.2 * t : 1 - 0.22 * t);        // fast passes come sooner
 const tempoTilt = t => (t > 0 ? -0.02 * t : -0.03 * t);           // slow sides keep the ball longer                      // seconds a spell lasts on average
-const TYPES = ['KICKOFF', 'PASS', 'INTERCEPTION', 'TACKLE', 'FOUL', 'FREE_KICK', 'SHOT', 'GOAL', 'SAVE', 'GOAL_KICK', 'YELLOW', 'RED', 'INJURY', 'SUB', 'HALF_TIME', 'FULL_TIME', 'RECOVERY', 'THROW_IN', 'DRIBBLE'];   // new types go on the end (packed by index)
+const TYPES = ['KICKOFF', 'PASS', 'INTERCEPTION', 'TACKLE', 'FOUL', 'FREE_KICK', 'SHOT', 'GOAL', 'SAVE', 'GOAL_KICK', 'YELLOW', 'RED', 'INJURY', 'SUB', 'HALF_TIME', 'FULL_TIME', 'RECOVERY', 'THROW_IN', 'DRIBBLE', 'CORNER', 'OFFSIDE'];   // new types go on the end (packed by index)
 const other = s => (s === 'home' ? 'away' : 'home');
 
 // Who is on the pitch for one side at time t (seconds), from the starting XI and the engine's events.
@@ -150,6 +150,23 @@ function extend(m, ctx, from, to) {
     const winner = defenderNear(opp, t, adv);
     if (winner == null || from == null) return;
     const where = posOf(side, t, from, adv);
+    // Offside: in the final third some of the balls that are lost were played to a forward who had
+    // gone too early; the assistant's flag goes up and it is a free kick where he was.
+    if (adv > 0.6) {
+      const fwd = players(side, t).filter(([id, sl]) => id !== from && LINE[sl] >= 3);
+      if (fwd.length && rng.chance(0.05)) {
+        const [runner] = rng.pick(fwd), spotAt = posOf(side, t, runner, Math.min(1, adv + 0.15));
+        tl.stats[side].passes++; pstat(from, 'passes');
+        push(t, 'PASS', side, from, { tid: runner, from: where, to: spotAt, kind: 'through', out: 'offside' });
+        push(t + 0.4, 'OFFSIDE', side, runner, { from: spotAt, to: spotAt, rel: tl.seq });
+        tl.stats[side].offsides = (tl.stats[side].offsides || 0) + 1;
+        const taker = defenderNear(opp, t, 0.2) ?? winner;
+        push(t + 0.6, 'FREE_KICK', opp, taker, { from: spotAt, to: spotAt, rel: tl.seq });
+        changePossession(t + 0.6, opp, taker);
+        adv = clamp(1 - adv, 0.1, 0.4);
+        return;
+      }
+    }
     const r = rng.next();
     const kind = r < 0.18 ? 'interception' : r < 0.40 ? 'tackle' : r < 0.72 ? 'recovery' : 'out';
     if (kind !== 'tackle') {
@@ -175,6 +192,31 @@ function extend(m, ctx, from, to) {
     }
     changePossession(t + 0.6, opp, winner);
     adv = clamp(1 - adv - 0.1, 0.05, 0.6);
+  };
+  // A corner (the ball went behind off a defender or the keeper): the attacking side's best crosser
+  // takes it from the flag on the side the ball went out, and the defenders deal with it — headed or
+  // knocked clear, or claimed by the keeper (the engine decided every shot, so no new shot comes from
+  // it). Returns when play goes on.
+  const cornerFits = (at, cap) => cap(Infinity) - at >= 5;
+  const corner = (at, side, near, rel, cap) => {
+    const opp = other(side), gx = side === 'home' ? 1 : 0, flag = [gx, near[1] < 0.5 ? 0 : 1];
+    const ck = Math.max(at + 2, Math.min(at + 14, cap(Infinity) - 2.9));
+    const takers = players(side, ck).filter(([, sl]) => ['LW', 'RW', 'CAM', 'CM', 'LB', 'RB'].includes(sl));
+    const taker = (takers.length ? rng.pick(takers) : players(side, ck)[0])[0];
+    tl.stats[side].corners = (tl.stats[side].corners || 0) + 1;
+    push(ck, 'CORNER', side, taker, { rel, from: flag, to: flag });
+    changePossession(ck, side, taker);
+    const box = [gx === 1 ? 0.9 : 0.1, 0.5 + rng.float(-0.08, 0.08)];
+    const tgt = rng.pick(players(side, ck).filter(([id, sl]) => id !== taker && sl !== 'GK'))?.[0] ?? null;
+    const gk = keeper(opp, ck), claimed = rng.chance(0.25);
+    const winner = claimed ? gk : (rng.pick(players(opp, ck).filter(([, sl]) => sl !== 'GK')) || [gk])[0];
+    tl.stats[side].passes++; pstat(taker, 'passes');
+    push(ck + 1.4, 'PASS', side, taker, { tid: tgt, from: flag, to: box, kind: 'cross', out: claimed ? 'lost' : 'intercepted', by: winner });
+    if (claimed) push(ck + 2.3, 'RECOVERY', opp, winner, { tid: taker, from: box, to: box, rel: tl.seq });
+    else { tl.stats[opp].interceptions++; pstat(winner, 'interceptions'); push(ck + 2.3, 'INTERCEPTION', opp, winner, { tid: taker, from: box, to: box, rel: tl.seq }); }
+    changePossession(ck + 2.3, opp, winner);
+    adv = claimed ? 0.05 : 0.15;
+    return Math.max(ck + 2.5, cap(at + 20));
   };
   const DRIBBLE_SLOT = { LW: 1.8, RW: 1.8, CAM: 1.5, ST: 1.2, CF: 1.3, CM: 0.8, LB: 0.7, RB: 0.7, CDM: 0.45, CB: 0.25, GK: 0 };
   const dribble = (t, t1) => {
@@ -320,9 +362,12 @@ function extend(m, ctx, from, to) {
         push(ko, 'KICKOFF', opp, taker, { from: [0.5, 0.5], to: [0.5, 0.5] });
         t = ko + 1;
       } else if (outcome === 'saved') {
-        push(at + 0.8, 'SAVE', opp, gk, { tid: shooter, rel: shot.seq, from: target, to: target, kind: rng.chance(0.5) ? 'catch' : rng.chance(0.5) ? 'parry' : 'dive' });
-        changePossession(at + 1, opp, gk); adv = 0.05;
-        t = Math.max(at + 1.2, cap(at + 4));
+        const save = push(at + 0.8, 'SAVE', opp, gk, { tid: shooter, rel: shot.seq, from: target, to: target, kind: rng.chance(0.5) ? 'catch' : rng.chance(0.5) ? 'parry' : 'dive' });
+        // A save pushed round the post (not held) is usually a corner.
+        if (save.kind !== 'catch' && cornerFits(at, cap) && rng.chance(0.75)) t = corner(at, side, target, save.seq, cap);
+        else { changePossession(at + 1, opp, gk); adv = 0.05; t = Math.max(at + 1.2, cap(at + 4)); }
+      } else if (cornerFits(at, cap) && rng.chance(0.4)) {
+        t = corner(at, side, target, shot.seq, cap);                              // off a defender and behind: a corner
       } else {
         const gkT = Math.max(at + 1, cap(at + 6));
         push(gkT, 'GOAL_KICK', opp, gk, { rel: shot.seq, from: [opp === 'home' ? 0.06 : 0.94, 0.5], to: [opp === 'home' ? 0.06 : 0.94, 0.5] });
@@ -375,7 +420,7 @@ function possession(m) {
 function summary(m) {
   const tl = m.tl; if (!tl) return null;
   const s = tl.stats, pct = x => (x.passes ? Math.round(x.completed / x.passes * 100) : 0);
-  return { possession: possession(m), passes: [s.home.passes, s.away.passes], passAccuracy: [pct(s.home), pct(s.away)], tackles: [s.home.tackles, s.away.tackles], interceptions: [s.home.interceptions, s.away.interceptions], fouls: [s.home.fouls, s.away.fouls], dribbles: [s.home.dribbles || 0, s.away.dribbles || 0] };
+  return { possession: possession(m), passes: [s.home.passes, s.away.passes], passAccuracy: [pct(s.home), pct(s.away)], tackles: [s.home.tackles, s.away.tackles], interceptions: [s.home.interceptions, s.away.interceptions], fouls: [s.home.fouls, s.away.fouls], dribbles: [s.home.dribbles || 0, s.away.dribbles || 0], corners: [s.home.corners || 0, s.away.corners || 0], offsides: [s.home.offsides || 0, s.away.offsides || 0] };
 }
 
 // Checks that the timeline is a coherent football match and agrees with the engine. Returns a list of problems.
@@ -407,7 +452,8 @@ function validate(m) {
     } else if (e.type === 'INTERCEPTION' || e.type === 'TACKLE' || e.type === 'RECOVERY') {
       if (poss && e.side === poss) out.push(`${e.id}: ${e.type} by the side already in possession`);
       poss = e.side; holder = e.pid;
-    } else if (['KICKOFF', 'FREE_KICK', 'GOAL_KICK', 'SAVE', 'THROW_IN'].includes(e.type)) { poss = e.side; holder = e.pid; }
+    } else if (['KICKOFF', 'FREE_KICK', 'GOAL_KICK', 'SAVE', 'THROW_IN', 'CORNER'].includes(e.type)) { poss = e.side; holder = e.pid; }
+    else if (e.type === 'OFFSIDE') { const prev = ev[i - 1]; if (!prev || prev.type !== 'PASS' || prev.out !== 'offside' || prev.tid !== e.pid) out.push(`${e.id}: offside without the pass to ${e.pid}`); }
     else if (e.type === 'SHOT') {
       shotsBySide[e.side]++;
       if (poss && e.side !== poss) out.push(`${e.id}: shot by ${e.side} without the ball`);
@@ -434,7 +480,7 @@ function validate(m) {
 }
 
 // Compact form for sending to the match view: [t, typeIndex, side 0/1, pid, tid, fx, fy, tx, ty, outcome, kind].
-const OUTS = ['', 'complete', 'intercepted', 'goal', 'saved', 'off', 'won', 'lost'];
+const OUTS = ['', 'complete', 'intercepted', 'goal', 'saved', 'off', 'won', 'lost', 'offside'];
 function pack(m, fromMin = 0) {
   if (!m.tl) return null;
   const r = v => (v == null ? null : Math.round(v * 100) / 100);          // to the nearest metre or so

@@ -806,14 +806,14 @@ function pose(u, a, dt, t, i) {
   } else if (a.block != null) {                   // throws a leg across the shot, arms behind his back
     const k = Math.sin(Math.PI * clamp01(a.block / 0.6)) ** 0.7;
     spreadR -= 0.9 * k; kneeR = lerp(kneeR, -0.1, k); hipR = lerp(hipR, 0.4, k); kneeL = lerp(kneeL, -0.6, k); shL = shR = lerp(shL, -0.7, k); elL = elR = 0.9; roll = 0.25 * k; lean = -0.1 * k; y *= 1 - k;
-  } else if (a.card) {                            // referee shows a card, arm straight up
+  } else if (a.card || a.flagUp) {                // referee shows a card / assistant raises his flag: arm straight up
     shR = 3.05; elR = 0.05; abR = 0.1; shL = -0.2; elL = 0.6; lean = -0.04; headZ = 0.1;
   } else if (a.boardUp) {                         // fourth official holds up the board
     shL = shR = 2.5; elL = elR = 0.9; abL = -0.25; abR = 0.25;
   } else if (a.flag) {                            // assistant referee: flag in the right hand
     shR = Math.max(shR, 0.25); elR = 0.4;
   }
-  if (a.injured != null || a.header || a.touch != null || a.catchBall || a.punch || a.block != null || a.card || a.boardUp) { /* action set above */ }
+  if (a.injured != null || a.header || a.touch != null || a.catchBall || a.punch || a.block != null || a.card || a.flagUp || a.boardUp) { /* action set above */ }
   else if (a.dive) {                              // keeper throws himself across the goal
     const w = clamp01(a.dive.age / 0.2), far = Math.min(1, Math.abs(a.dive.reach) * 9);
     roll = a.dive.sign * 1.35 * w * far; y = 0.55 * w * far + 0.1 * w;
@@ -1909,7 +1909,7 @@ function animateFootballer(u, a, dt, t, simRate) {
   else if (a.stumble != null && a.stumble < 0.25 && has('stumble')) { want = 'stumble'; opts = { at: Math.min(0.15, a.stumble * k), speed: k, fade: 0.1 }; }
   else if (a.cel === 'scorer' && u.spd < 1.6) want = CEL[u.cel % CEL.length];
   else if (a.cel === 'mate' && u.spd < 1.6) want = u.cel % 2 ? 'clap' : 'celPower';
-  else if (a.card) want = 'call';
+  else if (a.card || a.flagUp) want = 'call';
   else if (a.boardUp) want = 'block';
   else if (a.appeal) want = u.cel % 2 ? 'angry' : 'reject';
   // Standing, and asked to face 35° or more another way (the view sets turnStep): he turns with real
@@ -1922,7 +1922,7 @@ function animateFootballer(u, a, dt, t, simRate) {
   // the spot also gives way the moment he moves off, so his feet never step in place while he travels.
   if (u.one) {
     u.one.age += dt;
-    const holding = (want === u.one.key) && (a.injured != null || a.boardUp || a.card || a.cel);
+    const holding = (want === u.one.key) && (a.injured != null || a.boardUp || a.card || a.flagUp || a.cel);
     const off = TURN_KEYS.includes(u.one.key) && sp > 1.1 * Math.max(1, k);
     if ((!holding && u.one.age >= u.one.until) || off) {
       { const TL = globalThis.__turnLog; if (TL && TURN_KEYS.includes(u.one.key)) TL.push({ end: u.one.key, why: off ? 'moved' : 'ended', age: +u.one.age.toFixed(3), time: +u.one.a.time.toFixed(3), ts: +u.one.a.timeScale.toFixed(3), until: +u.one.until.toFixed(3), sp: +sp.toFixed(2) }); }   // test hook
@@ -2396,6 +2396,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
               a.dive = { age, eta, low: (sim.dive.z ?? 0.2) < 0.1, reach: sim.dive.y - d.y, sign: u.diveSign };
             }
           }
+          else if (sim.claim && sim.claim.side === side && sim.claim.idx === i && sim.t > sim.claim.at - 0.5 && sim.t < sim.claim.at + 0.7) { a.catchBall = sim.t - (sim.claim.at - 0.5); a.eta = sim.claim.at - sim.t; }   // comes for a corner and claims it
           else if (sim.block && sim.block.side === side && sim.block.idx === i && sim.t - sim.block.t0 < 0.7) a.block = sim.t - sim.block.t0;
           else if (!u.gk && by > 1.5 && by < 3 && ballNear < 1.3 && (sim.pass || sim.phase === 'shot')) { u.hd = (u.hd || 0) + dt * 2.2; a.header = Math.min(1, u.hd); a.headerHigh = by > 2.3; }
           else if (sim.throwIn && sim.throwIn.side === side && sim.throwIn.idx === i && sim.t >= sim.throwIn.at - 0.8 && sim.t < sim.throwIn.at + 0.6) a.throwIn = sim.t - (sim.throwIn.at - 0.8);
@@ -2484,11 +2485,12 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
         for (const as of assistants) {
           const ux = as.fig.userData;
           const target = as.side > 0 ? Math.max(4, Math.min(L / 2 - 2, bx + 3)) : Math.min(-4, Math.max(-L / 2 + 2, bx - 3));
-          const dx2 = target - as.x, st2 = Math.sign(dx2) * Math.min(Math.abs(dx2), (Math.abs(dx2) > 6 ? 6.5 : Math.abs(dx2) > 1 ? 2.2 : 0) * dt);
+          const offs = sim.offside && sim.t - sim.offside.t0 < 2.4 && Math.sign(sim.offside.x - 0.5) === as.side ? sim.offside : null;   // offside in his half: he stops, flag up
+          const dx2 = target - as.x, st2 = offs ? 0 : Math.sign(dx2) * Math.min(Math.abs(dx2), (Math.abs(dx2) > 6 ? 6.5 : Math.abs(dx2) > 1 ? 2.2 : 0) * dt);
           as.x += st2; as.fig.position.x = as.x;
           const faceIn = as.z < 0 ? -Math.PI / 2 : Math.PI / 2;
           turn(ux, faceIn, dt * 6); as.fig.rotation.y = ux.face;
-          const asA = { speed: Math.abs(st2) / dt, rel: Math.sign(st2) * (as.z < 0 ? 1 : -1) * Math.PI / 2, power: 1, look: wrap(Math.atan2(-(bz - as.fig.position.z), bx - as.x) - ux.face), flag: true };
+          const asA = { speed: Math.abs(st2) / dt, rel: Math.sign(st2) * (as.z < 0 ? 1 : -1) * Math.PI / 2, power: 1, look: wrap(Math.atan2(-(bz - as.fig.position.z), bx - as.x) - ux.face), flag: true, flagUp: !!offs };
           if (ux.mocap) animateFootballer(ux, asA, dt, t, simRate); else pose(ux, asA, dt, t, 40 + as.side);
         }
         const boardUp = boardShown && now < boardShown.until;
@@ -2591,7 +2593,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       flags.forEach((f, i) => { f.rotation.y = windy ? 0.9 + Math.sin(t * 9 + i) * 0.35 : Math.sin(t * 3 + i) * 0.5; });   // wind: flags stream out and snap
 
       // Marker and name tag for the player on the ball
-      const hd = sim.poss && (sim.phase === 'play' || sim.phase === 'held') && !sim.pass ? v.dots[sim.poss][sim.holder] : cel ? v.dots[cel.side][cel.scorer] : null;
+      const hd = sim.poss && (sim.phase === 'play' || sim.phase === 'held' || sim.phase === 'corner') && !sim.pass ? v.dots[sim.poss][sim.holder] : cel ? v.dots[cel.side][cel.scorer] : null;
       const showMark = !!hd && !hd.off;
       ring.visible = pointer.visible = showMark;
       if (showMark) {
