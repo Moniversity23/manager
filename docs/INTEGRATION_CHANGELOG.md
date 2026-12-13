@@ -1092,9 +1092,10 @@ And the world field `managers`. A save made before this section loads with none 
 
 ## Footballer appearance and attribute-driven 3D play (2026-12-13)
 * **Change:**
-  * **Hair:** 360 waves, low fade, high fade, tight curls and dreadlocks join the existing styles
-    (cropped, swept, curly, afro, long, twists, mohawk, buzz, receding, bald). Waves and fades are
-    painted on the scalp; dreadlocks are real locks that follow the head and hang. New looks come
+  * **Hair:** 360 waves, tight curls and dreadlocks join the existing styles (crop, buzz, afro,
+    curly, swept, long, mohawk, bald, fade, twists), and the fade is now drawn as a low or a high
+    fade. Waves and fades are painted on the scalp; dreadlocks are real locks that follow the head
+    and hang. New looks come
     from one extra draw after all the others, so every existing player keeps his face and hair
     (`test/looks.test.js` compares 2,500 players against the old code).
   * **Kit:** the captain's armband (club captain if he starts, else the starter with the most
@@ -1183,6 +1184,13 @@ And the world field `managers`. A save made before this section loads with none 
     triangles a frame (the original: 223 and 344k); the phone tier about 250–285 and 350–360k.
 * **Not measured:** a real GPU, a real phone, battery and heat. The 60/30 fps targets are what the
   governor aims for; whether a given device reaches them is not verified here.
+
+## Goal kicks without the jump (2026-12-13)
+* **Before:** after a miss the ball waited behind the goal line, then appeared on the six-yard box.
+* **Change:** a ball boy throws it back in an arc from where it went out to the goal-kick spot
+  during the wait (now 1.6 s), and it is placed exactly where it landed.
+* **Checked:** in the 2D view (the same simulation as 3D) four goal kicks moved at most 0.8 m
+  between 40 ms samples, ending on the spot.
 
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the

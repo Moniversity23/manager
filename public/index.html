@@ -2113,7 +2113,10 @@ function simOnEvent(v, e){
     const def = otherSide(e.side), off = !(e.outcome === 'saved' || /saved/.test(e.text || ''));
     const ck = !v.skip && v.mode !== 'commentary' && (PREFS.speed || 2) < 8 ? tlCornerAfter(v, e) : null;
     if (ck) { simCorner(v, e.side, ck); return; }
-    s.phase = 'held'; s.until = s.t + (off ? 1.2 : 0.9); s.goalKick = off;
+    s.phase = 'held'; s.until = s.t + (off ? 1.6 : 0.9); s.goalKick = off;
+    // A goal kick: a ball boy throws the ball back from where it went out to the six-yard box (it
+    // used to appear there at the end of the wait).
+    s.gkSpot = off ? [goalX(e.side) - sideDir(e.side) * 0.05, 0.5 + rnd(-0.04, 0.04)] : null; s.gkFrom = [v.ball.x, v.ball.y, v.ball.z || 0]; s.gkT0 = s.t;
     simGive(v, def, s.gk[def], 9); s.shot = null; s.attack = null; s.dive = null;
   } else if (e.type === 'yellow' || e.type === 'red' || e.type === 'injury') {
     const idx = v.dots[e.side].findIndex(d => d.id === e.playerId);
@@ -2170,7 +2173,7 @@ function stepPositions(now, dt){
       if (nx && nx.e.type === 'PASS' && dotOf(v, s.poss, nx.e.pid) === s.holder) { const r = team0[dotOf(v, s.poss, nx.e.tid)]; if (r) { const d = Math.hypot(r.x - g0.x, (r.y - g0.y) * 0.65); kind = d < 0.2 ? 'roll' : d < 0.42 ? 'throw' : 'kick'; } }
       if (kind !== 'kick') { s.nextAt = s.t + 1.0; s.gkBall = { side: s.poss, idx: s.holder, kind, at: s.nextAt }; }
     }
-    if (s.goalKick) { const g = v.dots[s.poss][s.holder]; ball.x = g.x + sideDir(s.poss) * 0.04; ball.y = 0.5 + rnd(-0.04, 0.04); } }
+    if (s.goalKick) { if (s.gkSpot) { ball.x = s.gkSpot[0]; ball.y = s.gkSpot[1]; } else { const g = v.dots[s.poss][s.holder]; ball.x = g.x + sideDir(s.poss) * 0.04; ball.y = 0.5 + rnd(-0.04, 0.04); } ball.z = 0; s.gkSpot = null; } }
 
   // Ball
   const team = v.dots[s.poss], opp = v.dots[otherSide(s.poss)], dir = sideDir(s.poss), h = team[s.holder] || team[0];
@@ -2213,6 +2216,11 @@ function stepPositions(now, dt){
     } else { ball.x = sh.from[0] + (sh.to[0] - sh.from[0]) * p; ball.y = sh.from[1] + (sh.to[1] - sh.from[1]) * p; ball.z = sh.z1 * p + Math.sin(p * Math.PI) * 0.1; }
   } else if (s.phase === 'held') {
     if (!s.goalKick) { ball.x += (h.x + dir * 0.006 - ball.x) * 0.4; ball.y += (h.y - ball.y) * 0.4; ball.z += (0.2 - ball.z) * 0.3; }
+    else if (s.gkSpot) {
+      const u = Math.min(1, Math.max(0, (s.t - s.gkT0 - 0.3) / Math.max(0.3, s.until - s.gkT0 - 0.45))), e2 = u * u * (3 - 2 * u);
+      ball.x = s.gkFrom[0] + (s.gkSpot[0] - s.gkFrom[0]) * e2; ball.y = s.gkFrom[1] + (s.gkSpot[1] - s.gkFrom[1]) * e2;
+      ball.z = s.gkFrom[2] * Math.max(0, 1 - u * 3) + Math.sin(u * Math.PI) * 0.25;
+    }
   } else if (s.phase === 'reset') { ball.x += (0.5 - ball.x) * 0.12; ball.y += (0.5 - ball.y) * 0.12; ball.z *= 0.7; }
   else if (s.phase === 'corner') {
     const c = s.corner;
