@@ -14,8 +14,10 @@ const BALL_R = 0.19;   // about 1.7× a real ball (0.11 m): it reads at match di
 const clamp01 = x => (x < 0 ? 0 : x > 1 ? 1 : x);
 const lerp = (a, b, t) => a + (b - a) * t;
 
-function pitchTexture() {
-  const s = 9, cw = PX * s, ch = PZ * s;
+// s: canvas pixels per metre. The TV camera's long lens shows the grass larger than the old
+// pitch-side camera did, so the high-quality pitch is drawn at 14 px/m (9 on phones).
+function pitchTexture(s = 9) {
+  const cw = PX * s, ch = PZ * s;
   const c = document.createElement('canvas'); c.width = cw; c.height = ch;
   const g = c.getContext('2d');
   const bands = 18;
@@ -23,7 +25,8 @@ function pitchTexture() {
   // Cross-cut mowing and grass grain
   for (let j = 0; j < 10; j++) { if (j % 2) { g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, j * ch / 10, cw, ch / 10); } }
   let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 9000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,40,0,.10)' : 'rgba(210,255,190,.07)'; g.fillRect(rnd() * cw, rnd() * ch, 2 + rnd() * 3, 2); }
+  const k = s / 9;
+  for (let i = 0; i < 9000 * k * k; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,40,0,.10)' : 'rgba(210,255,190,.07)'; g.fillRect(rnd() * cw, rnd() * ch, (2 + rnd() * 3) * k, 2 * k); }
   const x0 = (PX - L) / 2 * s, z0 = (PZ - W) / 2 * s, m = v => v * s;
   // Worn turf in the goal mouths and the centre spot
   for (const wx of [x0 + m(3), x0 + m(L - 3), x0 + m(L / 2)]) { const gr = g.createRadialGradient(wx, z0 + m(W / 2), 0, wx, z0 + m(W / 2), m(6)); gr.addColorStop(0, 'rgba(120,110,60,.22)'); gr.addColorStop(1, 'rgba(120,110,60,0)'); g.fillStyle = gr; g.fillRect(wx - m(6), z0 + m(W / 2 - 6), m(12), m(12)); }
@@ -44,6 +47,56 @@ function pitchTexture() {
   tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// Grass detail for the high-quality pitch: a small tiling texture of blades and clumps (mean 0.5),
+// multiplied over the pitch so it never looks like a flat painted sheet, whatever the zoom.
+function grassDetailTexture() {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, n, n);
+  let seed = 29; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // Soft clumps, wrapped at the edges so the tile repeats without seams
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * n, y = rnd() * n, r = 10 + rnd() * 26, v = rnd() < 0.5 ? 0 : 255, a = 0.05 + rnd() * 0.07;
+    for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) {
+      const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      gr.addColorStop(0, `rgba(${v},${v},${v},${a})`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  // Blades: short strokes, lighter tips and darker roots
+  for (let i = 0; i < 5200; i++) {
+    const x = rnd() * n, y = rnd() * n, len = 2 + rnd() * 5, ang = -Math.PI / 2 + (rnd() - 0.5) * 0.9, v = rnd() < 0.5 ? 70 : 190;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.18 + rnd() * 0.2})`; g.lineWidth = 0.7 + rnd() * 0.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
+// The high-quality pitch material: physically based grass (rough, no shine) with the detail above at
+// two scales, and mowing stripes that brighten or darken with the camera's direction along the
+// cut, as real stripes do: each band is mown from touchline to touchline, the next one back, so the
+// blades lean towards or away from the main-stand camera and the stripes read strongest on TV.
+function pitchMaterial(map) {
+  const detail = grassDetailTexture();
+  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.94, metalness: 0 });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uDetail = { value: detail };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrassW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGrassW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetail;\nvarying vec3 vGrassW;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float gd = texture2D(uDetail, vGrassW.xz * 0.45).r * 0.65 + texture2D(uDetail, vGrassW.xz * 0.061).r * 0.35;
+        diffuseColor.rgb *= 0.78 + 0.44 * gd;
+        float band = mod(floor((vGrassW.x + ${(PX / 2).toFixed(1)}) / ${(PX / 18).toFixed(4)}), 2.0) * 2.0 - 1.0;
+        vec3 toCam = normalize(cameraPosition - vGrassW);
+        diffuseColor.rgb *= 1.0 + 0.07 * band * toCam.z;`);
+  };
+  mat.customProgramCacheKey = () => 'pitch-grass';
+  return mat;
 }
 
 function netTexture() {
@@ -138,42 +191,97 @@ function groundDesign(ground = {}) {
   let h = 7; for (const c of String(ground.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return { size, fill: Math.max(0.15, Math.min(1, (ground.attendance || cap * 0.7) / cap)), roof: [0xdfe6ee, 0x3a4250, 0x9aa6b4][h % 3], seed: (h % 1000) + 7 };
 }
-function buildStands(scene, homeHue, awayHue, low, ground) {
+// One spectator, seated: shoulders and torso (tinted per fan by the instance colour) and a head (skin,
+// chosen per fan in the shader). aPart marks the head's vertices.
+function fanGeometry() {
+  const torso = new THREE.BoxGeometry(0.5, 0.58, 0.3).toNonIndexed(); torso.translate(0, -0.11, 0);
+  const head = new THREE.IcosahedronGeometry(0.135, 0); head.translate(0, 0.33, 0.02);
+  const parts = [[torso, 0], [head, 1]];
+  const n = parts.reduce((a, [g]) => a + g.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), part = new Float32Array(n);
+  let o = 0;
+  for (const [g, k] of parts) {
+    const c = g.attributes.position.count;
+    pos.set(g.attributes.position.array, o * 3); nrm.set(g.attributes.normal.array, o * 3); part.fill(k, o, o + c);
+    o += c; g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
+  return geo;
+}
+// Plastic seats for the stands' rows: one seat per tile (the geometry's u runs in seats).
+function seatTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3c3f44'; g.fillRect(0, 0, 64, 64);                       // the concrete between and behind the seats
+  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(7, 6, 50, 34, 9); g.fill();   // seat back
+  g.fillStyle = '#d9d9d9'; g.fillRect(9, 40, 46, 12);                     // the seat
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(9, 52, 46, 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+// A row of seats as a box whose texture repeats once per seat along it.
+function rowGeometry(w, h, d, seatW) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / seatW);
+  return g;
+}
+function buildStands(scene, homeHue, awayHue, low, ground, pbr = false) {
   const design = groundDesign(ground);
-  const concrete = new THREE.MeshLambertMaterial({ color: 0x55606f });
-  const wall = new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(homeHue / 360, 0.6, 0.32) });
-  const roofMat = new THREE.MeshLambertMaterial({ color: design.roof });
+  // Physically based on high quality (they take the stadium's sky light), plain lit colours on phones.
+  const M = o => (pbr ? new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, ...o }) : new THREE.MeshLambertMaterial(o));
+  const concrete = M({ color: 0x55606f });
+  const seatCol = new THREE.Color().setHSL(homeHue / 360, 0.5, pbr ? 0.34 : 0.27);
+  const seatMat = pbr ? M({ color: seatCol, map: seatTexture(), roughness: 0.5 }) : M({ color: seatCol });   // rows of seats in the club's colour
+  const wall = M({ color: new THREE.Color().setHSL(homeHue / 360, 0.6, 0.32) });
+  const roofMat = pbr ? M({ color: design.roof, roughness: 0.55, metalness: 0.25 }) : M({ color: design.roof });
+  const fasciaMat = M({ color: 0x1b2230 });
   const tiersFor = (end) => design.size === 'small' ? (end ? 3 : 5) : design.size === 'mid' ? (end ? 6 : 8) : 9;
   const stands = [
     { cx: 0, cz: -(PZ / 2 + 9), w: PX + 10, rot: 0 }, { cx: 0, cz: PZ / 2 + 9, w: PX + 10, rot: Math.PI },
     { cx: -(PX / 2 + 9), cz: 0, w: PZ, rot: Math.PI / 2 }, { cx: PX / 2 + 9, cz: 0, w: PZ, rot: -Math.PI / 2 },
   ];
   const seats = [];
-  const gap = low ? 1.5 : 1.1;
+  // High quality: every tier is two rows of seats 0.62 m apart (a real stand's spacing), so a full
+  // ground is a wall of people; otherwise one coarse row per tier with fans further apart.
+  const fine = !low, gap = fine ? 0.62 : low ? 1.5 : 1.1, rows = fine ? 2 : 1;
   for (const st of stands) {
     const grp = new THREE.Group(); grp.position.set(st.cx, 0, st.cz); grp.rotation.y = st.rot; scene.add(grp);
     const front = new THREE.Mesh(new THREE.BoxGeometry(st.w, 1.3, 0.3), wall); front.position.set(0, 0.65, 8.1); grp.add(front);
     const end = Math.abs(st.rot) === Math.PI / 2, tiers = tiersFor(end);
+    const rowGeo = rowGeometry(st.w, 1.2 / rows, 2 / rows, 0.62);
     for (let tier = 0; tier < tiers; tier++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(st.w, 1.2, 2), concrete);
-      step.position.set(0, 0.6 + tier * 1.2, 7 - tier * 2);
-      grp.add(step);
-      for (let i = -st.w / 2 + 1; i < st.w / 2 - 1; i += gap) seats.push({ grp, x: i, y: 1.6 + tier * 1.2, z: -tier * 2 + 7 });
+      for (let r = 0; r < rows; r++) {
+        const h = 1.2 / rows, d = 2 / rows, y = tier * 1.2 + r * h, z = 8 - tier * 2 - r * d;
+        const step = new THREE.Mesh(rowGeo, tier % 4 === 3 && rows === 1 ? concrete : seatMat);   // (coarse rows: a gangway every fourth)
+        step.position.set(0, y + h / 2, z - d / 2);
+        grp.add(step);
+        for (let i = -st.w / 2 + 1; i < st.w / 2 - 1; i += gap) seats.push({ grp, x: i, y: y + h + 0.4, z: z - d * 0.55 });
+      }
     }
     const top = 0.6 + tiers * 1.2;
     const back = new THREE.Mesh(new THREE.BoxGeometry(st.w, top + 2.6, 0.5), concrete); back.position.set(0, (top + 2.6) / 2, 7 - tiers * 2 - 1.2); grp.add(back);
     // A big ground has an upper tier above the side stands.
     if (design.size === 'big' && !end) {
+      const upGeo = rowGeometry(st.w, 1.3 / rows, 2 / rows, 0.62);
       for (let tier = 0; tier < 5; tier++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(st.w, 1.2, 2), concrete);
-        step.position.set(0, top + 3.2 + tier * 1.3, -8 - tier * 2);
-        grp.add(step);
-        if (!low) for (let i = -st.w / 2 + 1; i < st.w / 2 - 1; i += gap * 1.15) seats.push({ grp, x: i, y: top + 4.2 + tier * 1.3, z: -8 - tier * 2 });
+        for (let r = 0; r < rows; r++) {
+          const h = 1.3 / rows, d = 2 / rows, y = top + 2.6 + tier * 1.3 + r * h, z = -7 - tier * 2 - r * d;
+          const step = new THREE.Mesh(upGeo, seatMat);
+          step.position.set(0, y + h / 2, z - d / 2);
+          grp.add(step);
+          if (!low) for (let i = -st.w / 2 + 1; i < st.w / 2 - 1; i += gap * 1.15) seats.push({ grp, x: i, y: y + h + 0.4, z: z - d * 0.55 });
+        }
       }
     }
-    // Roofs: none over a small ground's ends; the main stand (where the TV camera sits) has none in shot.
-    const roofY = design.size === 'big' && !end ? top + 10.5 : top + 2.4;
-    if ((st.cz <= 0 || st.rot !== Math.PI) && !(design.size === 'small' && end)) { const roof = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.4, 17), roofMat); roof.position.set(0, roofY, -2 - (design.size === 'big' && !end ? 6 : 0)); roof.rotation.x = 0.06; grp.add(roof); }
+    // Roofs: none over a small ground's ends; the main stand (where the TV camera sits) has none in
+    // shot. A roof sits high enough for the TV gantry to see the back rows under it, and has a
+    // dark fascia along its front edge.
+    const roofY = design.size === 'big' && !end ? top + 11.5 : top + 3.6;
+    if ((st.cz <= 0 || st.rot !== Math.PI) && !(design.size === 'small' && end)) {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.4, 17), roofMat); roof.position.set(0, roofY, -2 - (design.size === 'big' && !end ? 6 : 0)); roof.rotation.x = 0.06; grp.add(roof);
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(st.w, 1.2, 0.3), fasciaMat); fascia.position.set(0, -0.35, 8.45); roof.add(fascia);
+    }
   }
   // Fill to the expected attendance (the same seats stay empty for the whole match).
   { let sd = design.seed; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; for (let i = seats.length - 1; i >= 0; i--) if (r() > design.fill) seats.splice(i, 1); }
@@ -181,13 +289,16 @@ function buildStands(scene, homeHue, awayHue, low, ground) {
   // Every fan has a team (home, away or neutral), a rhythm and an energy level; the shader below
   // moves each one: home fans jump with their arms up when their team scores, the other side's
   // fans slump, everyone rises as a chance builds, and now and then a wave goes round the ground.
-  const fan = new THREE.BoxGeometry(0.6, 0.95, 0.45);
+  const fan = fanGeometry();
   const crowdU = { uTime: { value: 0 }, uMood: { value: new THREE.Vector2(0, 0) }, uTension: { value: 0 }, uWave: { value: -1 } };
-  const fanMat = new THREE.MeshLambertMaterial();
+  const fanMat = pbr ? new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }) : new THREE.MeshLambertMaterial();
   fanMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, crowdU);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFan;\nuniform float uTime;\nuniform vec2 uMood;\nuniform float uTension;\nuniform float uWave;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFan;\nattribute float aPart;\nvarying float vPart;\nvarying vec3 vSkin;\nuniform float uTime;\nuniform vec2 uMood;\nuniform float uTension;\nuniform float uWave;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPart = aPart;
+        float skr = fract(aFan.x * 7.31 + aFan.z * 3.7);
+        vSkin = skr < 0.3 ? vec3(0.74, 0.5, 0.36) : skr < 0.55 ? vec3(0.45, 0.27, 0.16) : skr < 0.82 ? vec3(0.2, 0.11, 0.065) : vec3(0.1, 0.055, 0.035);
         float mood = aFan.y < 0.25 ? uMood.x : aFan.y > 0.75 ? uMood.y : 0.25 * (uMood.x + uMood.y);
         float joy = max(mood, 0.0) * aFan.z, gloom = max(-mood, 0.0);
         float hop = max(0.0, sin(uTime * (3.0 + 4.5 * joy) + aFan.x * 6.2832));
@@ -202,22 +313,29 @@ function buildStands(scene, homeHue, awayHue, low, ground) {
         #endif
         transformed.y *= 1.0 + 0.35 * joy + 0.3 * waveAmt;
         transformed.y += hop * (0.02 + 0.09 * uTension * aFan.z + 0.45 * joy) + 0.28 * waveAmt - 0.13 * gloom;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPart;\nvarying vec3 vSkin;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vPart > 0.5) diffuseColor.rgb = vSkin;');
   };
+  fanMat.customProgramCacheKey = () => 'crowd-fan';
   const half = [Math.max(1, Math.ceil(seats.length / 2)), Math.max(1, Math.floor(seats.length / 2))];
   const crowds = [new THREE.InstancedMesh(fan, fanMat, half[0]), new THREE.InstancedMesh(fan.clone(), fanMat, half[1])];
   const fanAttr = [new Float32Array(half[0] * 3), new Float32Array(half[1] * 3)];
-  const m = new THREE.Matrix4(), col = new THREE.Color(), v = new THREE.Vector3();
-  const palette = [new THREE.Color().setHSL(homeHue / 360, 0.75, 0.5), new THREE.Color().setHSL(awayHue / 360, 0.75, 0.48), new THREE.Color(0xe6e6e6), new THREE.Color(0x3a4050), new THREE.Color(0x8a6a4c)];
+  const m = new THREE.Matrix4(), col = new THREE.Color(), v = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0);
+  // A real crowd reads dark with patches of the club's colours: shirts and scarves, jackets, a
+  // few white tops. The physically based stands get the muted mix; the phone crowd stays brighter.
+  const palette = [new THREE.Color().setHSL(homeHue / 360, 0.75, 0.5), new THREE.Color().setHSL(awayHue / 360, 0.75, 0.48), new THREE.Color(0xe6e6e6), new THREE.Color(0x3a4050), new THREE.Color(0x8a6a4c), new THREE.Color(0x1c2028)];
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const flashSpots = [];
   seats.forEach((s, i) => {
     s.grp.updateMatrixWorld(true);
     v.set(s.x + (rnd() - 0.5) * 0.3, s.y, s.z).applyMatrix4(s.grp.matrixWorld);
-    m.makeTranslation(v.x, v.y, v.z);
+    q.setFromAxisAngle(yAxis, s.grp.rotation.y + (rnd() - 0.5) * 0.5);    // facing the pitch, give or take
+    const size = 0.92 + rnd() * 0.16; sc.set(size, size, size);
+    m.compose(v, q, sc);
     crowds[i % 2].setMatrixAt(i >> 1, m);
-    const r = rnd();
-    col.copy(palette[r < 0.45 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : r < 0.93 ? 3 : 4]).multiplyScalar(0.75 + rnd() * 0.4);
+    const r = rnd(), dark = pbr && rnd() < 0.42;
+    col.copy(palette[dark ? (rnd() < 0.6 ? 5 : 3) : r < 0.45 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : r < 0.93 ? 3 : 4]).multiplyScalar(pbr ? 0.5 + rnd() * 0.38 : 0.75 + rnd() * 0.4);
     crowds[i % 2].setColorAt(i >> 1, col);
     const fa = fanAttr[i % 2], j = (i >> 1) * 3;
     fa[j] = rnd(); fa[j + 1] = r < 0.45 ? 0 : r < 0.6 ? 1 : 0.5; fa[j + 2] = 0.55 + rnd() * 0.45;   // rhythm, team, energy
@@ -1692,6 +1810,57 @@ function animateFootballer(u, a, dt, t, simRate) {
 // is what made the start of a half wait (seconds on some GPUs); the renderer keeps its compiled
 // programs, so only the first match of a session compiles them, and prepare() does that before
 // the first frame (asynchronously where the browser can compile in parallel).
+// ── Post-processing: the broadcast look ──
+// The scene is drawn into a multisampled HDR buffer; bloom (high tier only) lets the floodlights,
+// the sky and sunlit white kits glow a little; OutputPass applies the filmic tone curve and sRGB;
+// the grade then works on the finished picture as a TV vision mixer would: a gentle S-curve, a touch
+// more colour, warm highlights and cool shadows, and a soft vignette.
+const GRADE_SHADER = {
+  uniforms: { tDiffuse: { value: null }, uCon: { value: 0.18 }, uSat: { value: 1.08 }, uWarm: { value: 1 }, uVig: { value: 0.3 } },
+  vertexShader: 'varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uCon, uSat, uWarm, uVig; varying vec2 vUv;
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      c = mix(c, c * c * (3.0 - 2.0 * c), uCon);
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, uSat);
+      c += uWarm * (vec3(0.022, 0.008, -0.02) * smoothstep(0.4, 1.0, l) + vec3(-0.008, 0.0, 0.016) * (1.0 - smoothstep(0.0, 0.35, l)));
+      vec2 q = vUv - 0.5;
+      c *= 1.0 - uVig * dot(q, q) * 1.9;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+async function makePost(renderer, scene, camera, { night = false, bloom = true, pixelRatio = 1 } = {}) {
+  const jsm = './vendor/jsm/postprocessing/';
+  const [{ EffectComposer }, { RenderPass }, { OutputPass }, { ShaderPass }, B] = await Promise.all([
+    import(jsm + 'EffectComposer.js'), import(jsm + 'RenderPass.js'), import(jsm + 'OutputPass.js'), import(jsm + 'ShaderPass.js'), bloom ? import(jsm + 'UnrealBloomPass.js') : null]);
+  const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, rt);
+  // Only the buffer the scene is drawn into needs multisampling: the passes swap buffers twice a
+  // frame (OutputPass, the grade), so every frame starts drawing into the same, multisampled one.
+  composer.renderTarget2.samples = 0;
+  composer.addPass(new RenderPass(scene, camera));
+  const glow = B ? new B.UnrealBloomPass(new THREE.Vector2(256, 256), night ? 0.55 : 0.2, night ? 0.6 : 0.45, night ? 0.82 : 1.0) : null;
+  if (glow) composer.addPass(glow);
+  composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GRADE_SHADER);
+  Object.assign(grade.uniforms.uCon, { value: night ? 0.22 : 0.18 }); grade.uniforms.uWarm.value = night ? 0.45 : 1; grade.uniforms.uVig.value = night ? 0.4 : 0.3; grade.uniforms.uSat.value = night ? 1.04 : 1.08;
+  composer.addPass(grade);
+  let w = 0, h = 0;
+  return {
+    on: true, glow,
+    setSize(cw, ch) {
+      if (cw === w && ch === h) return; w = cw; h = ch;
+      // At most about 2 megapixels in the HDR buffers (a 1080p picture): a high-DPI laptop or a 4K
+      // screen would otherwise need hundreds of MB for them; the grade upscales to the canvas.
+      composer.setPixelRatio(Math.min(pixelRatio, Math.sqrt(2.1e6 / Math.max(1, cw * ch)))); composer.setSize(cw, ch);
+    },
+    render() { composer.render(); },
+    dropBloom() { if (glow && glow.enabled) { glow.enabled = false; return true; } return false; },
+    dispose() { try { composer.dispose(); if (glow) glow.dispose(); grade.material.dispose(); } catch { /* already gone */ } },
+  };
+}
+
 const RENDERERS = {};
 function matchRenderer(antialias) {
   const k = antialias ? 'aa' : 'plain';
@@ -1736,7 +1905,7 @@ export async function createView(container, opts = {}) {
   if (globalThis.__m3dDebug) console.log('prepare createView', Math.round(performance.now() - t0), 'ms');
   return view;
 }
-async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 'tv', boards = ['THE GAFFER'], night = false, quality = 'auto', models = 'mocap', venue = {}, weather = 'clear', kits = null, badges = null, athletes = null } = {}) {
+async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 'tv', boards = ['THE GAFFER'], night = false, quality = 'auto', models = 'mocap', venue = {}, weather = 'clear', kits = null, badges = null, athletes = null, postFx = true } = {}) {
   let F = null;
   if (models !== 'classic') {
     try { F = await Promise.race([loadFootballer(), new Promise((_, no) => setTimeout(() => no(new Error('timed out')), 30000))]); }
@@ -1746,6 +1915,12 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   // Graphics quality: 'low' for older phones, 'high' for strong devices, 'auto' decides from the device.
   const weak = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) || (navigator.deviceMemory && navigator.deviceMemory <= 4) || window.innerWidth < 720;
   const low = quality === 'low' || (quality === 'auto' && weak);
+  // A phone with 8 GB or more (Chrome reports at most 8) is a recent mid-range or flagship: on
+  // "auto" it keeps the phone settings (no shadows, lighter crowd) but gets the physically based
+  // stadium and the broadcast grade. Every other phone keeps the light path.
+  const strongPhone = quality === 'auto' && weak && (navigator.deviceMemory || 0) >= 8 && Math.min(screen.width || 0, screen.height || 0) >= 360;
+  const pbr = !low || strongPhone;
+  const fx = quality === 'low' || postFx === false ? 'none' : !low ? 'full' : strongPhone ? 'grade' : 'none';
   const renderer = matchRenderer(quality !== 'low');
   // The renderer is shared (the warm-up, a match, highlights): the view that draws claims it,
   // puts the canvas in its own container and sets its own size, pixel ratio and shadows.
@@ -1760,31 +1935,41 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   container.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
-  if (quality !== 'low') { try { scene.environment = await environmentFor(renderer, 'stadium'); scene.environmentIntensity = night ? 0.18 : 0.42; } catch (e) { /* the direct lights alone */ } }
+  if (quality !== 'low' || pbr) { try { scene.environment = await environmentFor(renderer, 'stadium'); scene.environmentIntensity = night ? 0.18 : 0.42; } catch (e) { /* the direct lights alone */ } }
   const rain = weather === 'rain', snow = weather === 'snow', windy = weather === 'wind';
   const fogCol = night ? (snow ? 0x2a3546 : 0x16243b) : rain ? 0x9aa7b4 : snow ? 0xd9e0e8 : 0xbfe0fb;
   scene.background = new THREE.Color(fogCol);
   scene.fog = new THREE.Fog(fogCol, rain || snow ? 140 : 220, rain || snow ? 420 : 560);
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 900);
   camera.position.set(0, 17, 40);
+  // Post-processing: the broadcast grade, and bloom on the high tier (see makePost).
+  let post = null;
+  if (fx !== 'none') { try { post = await makePost(renderer, scene, camera, { night, bloom: fx === 'full', pixelRatio }); } catch (e) { console.warn('Post-processing unavailable, drawing directly:', e && e.message); } }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 16, 12), new THREE.MeshBasicMaterial({ map: skyTexture(night), side: THREE.BackSide, fog: false, depthWrite: false }));
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(night ? 0x9fb4d8 : 0xdcecff, night ? 0x1d3a22 : 0x3d6b3a, night ? 0.7 : 1.25));
-  const sun = new THREE.DirectionalLight(0xfff1d6, night ? 0 : 2.1);
-  sun.position.set(-45, 85, 40);
+  // Daylight: an afternoon sun from the left of the TV camera, low enough for long shadows. The
+  // physically based stadium also takes the sky's image-based light, so its ambient light is lower.
+  scene.add(new THREE.HemisphereLight(night ? 0x9fb4d8 : 0xdcecff, night ? 0x1d3a22 : 0x3d6b3a, night ? 0.7 : pbr ? 0.95 : 1.25));
+  const sun = new THREE.DirectionalLight(pbr ? 0xffe9cc : 0xfff1d6, night ? 0 : pbr ? 2.5 : 2.1);
+  sun.position.set(...(pbr ? [-58, 62, 42] : [-45, 85, 40]));
   sun.castShadow = !low && !night;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 50, bottom: -50, near: 10, far: 240 });
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0xcfe0ff, night ? 0.2 : 0.55); fill.position.set(50, 60, -40); scene.add(fill);
 
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PX, PZ), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
+  // The pitch: physically based grass with blade detail on the better tiers (a sharper texture for
+  // the TV camera's long lens), the plain lit texture on phones.
+  let pitchMat;
+  if (pbr) { const map = pitchTexture(14); map.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy()); pitchMat = pitchMaterial(map); }
+  else pitchMat = new THREE.MeshLambertMaterial({ map: pitchTexture() });
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PX, PZ), pitchMat);
   pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; scene.add(pitch);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(PX + 400, PZ + 400), new THREE.MeshLambertMaterial({ color: 0x6f7c88 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(PX + 400, PZ + 400), pbr ? new THREE.MeshStandardMaterial({ color: 0x6f7c88, roughness: 0.95 }) : new THREE.MeshLambertMaterial({ color: 0x6f7c88 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; scene.add(ground);
   const nets = { '-1': buildGoal(scene, -1), '1': buildGoal(scene, 1) };
-  const { crowds, flashSpots, crowdU } = buildStands(scene, homeHue, awayHue, low, venue);
+  const { crowds, flashSpots, crowdU } = buildStands(scene, homeHue, awayHue, low, venue, pbr);
   let waveT = -1, lastWave = 0;
   // Rain: streaks falling through the floodlights, recycled around the pitch.
   let rainDrops = null;
@@ -1870,7 +2055,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
 
   // The ball: already drawn about twice real size so it reads at match distance; a slight glow keeps
   // it white under floodlights and a thin dark outline separates it from white lines, kits and sky.
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 16), new THREE.MeshLambertMaterial({ map: ballTexture(), emissive: 0x3a3a3a }));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 16), pbr ? new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.42, metalness: 0, emissive: 0x303030 }) : new THREE.MeshLambertMaterial({ map: ballTexture(), emissive: 0x3a3a3a }));
   ball.castShadow = true; scene.add(ball);
   const ballEdge = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.13, 16, 12), new THREE.MeshBasicMaterial({ color: 0x0a0f18, side: THREE.BackSide, transparent: true, opacity: 0.7 }));
   ball.add(ballEdge);
@@ -1905,11 +2090,12 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
 
   const look = new THREE.Vector3(0, 0, 0), camTarget = new THREE.Vector3(), tmp = new THREE.Vector3(), prevBall = new THREE.Vector3();
   const label = container.querySelector('#mvLabel');
-  let viewW = 640;
+  let viewW = 640, viewH = 360;
   function resize() {
     const w = container.clientWidth || 640, h = container.clientHeight || 360;
-    viewW = w;
+    viewW = w; viewH = h;
     if (renderer.__owner === self) renderer.setSize(w, h, false);
+    if (post) post.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   function own() {
@@ -1971,13 +2157,20 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   const wrap = d => { while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
   const turn = (u, want, k) => { const step = wrap(want - u.face) * Math.min(1, k); u.face += step; return step; };
   let lastNow = 0, lastStrike = null, lastCel = null, lastSimT = null;
-  const refPos = { x: -6, z: 8 };
+  const refPos = { x: -6, z: 8 }, perf = { ema: 0, n: 0 };
 
   return {
     render(v, now) {
       own();
       ensurePlayers(v);
       const t = now / 1000, sim = v.sim || {};
+      const lensK = (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(18))) ** 2;   // a long lens makes far players look near
+      // On "auto", a device that cannot keep up gives up bloom, then the whole post-processing chain.
+      if (post && post.on && quality === 'auto' && lastNow) {
+        const ms = now - lastNow;
+        if (ms > 0 && ms < 400) { perf.ema = perf.ema ? perf.ema * 0.95 + ms * 0.05 : ms; perf.n++; }
+        if (perf.n > 120 && perf.ema > 40) { if (!post.dropBloom()) post.on = false; perf.n = 0; perf.ema = 0; if (globalThis.__m3dDebug) console.log('post-processing reduced', post.on ? 'bloom off' : 'off'); }
+      }
       const dt = lastNow ? Math.min(0.1, Math.max(0.001, (now - lastNow) / 1000)) : 0.016; lastNow = now;
       const simRate = lastSimT == null ? 1 : Math.max(0.3, Math.min(3, (sim.t - lastSimT) / dt));
       const frozen = sim.t === lastSimT; lastSimT = sim.t;                 // paused: hold the pose
@@ -1998,7 +2191,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
           const speed = frozen ? 0 : Math.hypot(mvx, mvz) / dt;
           u.lx = px; u.lz = pz;
           p.position.x = px + (u.offX || 0); p.position.z = pz + (u.offZ || 0);   // (with the turning offset, pivotStep; held while paused)
-          { const hd = p.userData.head, det = hd && hd.userData.detail; if (det) det.visible = camera.position.distanceToSquared(p.position) < 324; }   // eyes and lips only within 18 m of the camera
+          { const hd = p.userData.head, det = hd && hd.userData.detail; if (det) det.visible = camera.position.distanceToSquared(p.position) * lensK < 324; }   // eyes and lips only when he is as large as at 18 m with the standard lens
           if (frozen) return;
           const a = { speed: Math.min(speed, 11), power: 1 };
           const isHolder = sim.poss === side && sim.holder === i;
@@ -2223,9 +2416,11 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
         }
       } else if (label) label.style.display = 'none';
 
-      // Cameras (smoothing is frame-rate independent)
+      // Cameras (smoothing is frame-rate independent). Every camera but the TV gantry uses the
+      // standard 36° lens; the gantry sets its own (a long lens) and the lens eases between them.
       const mode = cam(), ease = r => 1 - Math.exp(-dt * r);
       const near = Math.max(0.78, Math.min(1, viewW / 760));      // small screens sit closer to the action
+      let wantFov = 36;
       if (v.introT != null) {                       // pre-match: sweep round the stadium and settle behind the centre circle
         const k = v.introT, ang = -2.4 + k * 2.1, r = lerp(95, 40, k * k), h = lerp(46, 13, k);
         camera.position.set(Math.sin(ang) * r, h, Math.cos(ang) * r); look.set(0, lerp(4, 0.5, k), 0);
@@ -2240,34 +2435,53 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
         camTarget.set(sx * 0.86, 4.6, sz + (sz > 0 ? -13 : 13)); tmp.set(sx, 1.5, sz); look.lerp(tmp, ease(6));
         camera.position.lerp(camTarget, ease(2.6));
       } else {
+        // The ball's smoothed velocity: the TV and pitch-side cameras lead the play a little.
+        const cs = v.camS || (v.camS = { px: bx, pz: bz, vx: 0, vz: 0, zoom: 1 });
+        if (dt > 0 && dt < 0.2) {
+          const k = ease(2.5), vx = Math.max(-35, Math.min(35, (bx - cs.px) / dt)), vz = Math.max(-35, Math.min(35, (bz - cs.pz) / dt));
+          cs.vx += (vx - cs.vx) * k; cs.vz += (vz - cs.vz) * k;
+        }
+        cs.px = bx; cs.pz = bz;
+        const sp = Math.hypot(cs.vx, cs.vz), inBox = Math.abs(bx) > L / 2 - 20;
+        const fast = Math.max(0, Math.min(1, (sp - 7) / 14));
         if (mode === 'high') { camTarget.set(bx * 0.25, 88, 36); tmp.set(bx * 0.3, 0, 0); look.lerp(tmp, ease(5)); }
         else if (mode === 'wide') { camTarget.set(bx * 0.55, 30, 64); tmp.set(bx * 0.7, 0, bz * 0.25); look.lerp(tmp, ease(4)); }
         else if (mode === 'goal') { const s = bx >= 0 ? 1 : -1; camTarget.set(s * (L / 2 + 15), 10, bz * 0.25); tmp.set(bx - s * 6, 1, bz * 0.6); look.lerp(tmp, ease(5)); }
         else if (mode === 'close') { camTarget.set(bx * 0.93, 8.5, bz + 23); tmp.set(bx, 1.1, bz * 0.92); look.lerp(tmp, ease(6)); }
         else if (mode === 'std' || mode === 'wide2') { const zoom = (Math.abs(bx) > 30 ? 0.92 : 1) * near; camTarget.set(bx * 0.88, 12 * zoom, 28 * zoom + bz * 0.42); tmp.set(bx * 0.95, 0.6, bz * 0.66); look.lerp(tmp, ease(4.5)); }
-        else {
-          // Broadcast (default): closer and lower than the old standard view (about a quarter
-          // nearer), leading the ball a little in the direction it travels, widening gently for a
-          // long ball and tightening near goal. The zoom changes slowly, so it never pumps.
-          const cs = v.camS || (v.camS = { px: bx, pz: bz, vx: 0, vz: 0, zoom: 1 });
-          if (dt > 0 && dt < 0.2) {
-            const k = ease(2.5), vx = Math.max(-35, Math.min(35, (bx - cs.px) / dt)), vz = Math.max(-35, Math.min(35, (bz - cs.pz) / dt));
-            cs.vx += (vx - cs.vx) * k; cs.vz += (vz - cs.vz) * k;
-          }
-          cs.px = bx; cs.pz = bz;
-          const sp = Math.hypot(cs.vx, cs.vz), inBox = Math.abs(bx) > L / 2 - 20;
-          const fast = Math.max(0, Math.min(1, (sp - 7) / 14));
+        else if (mode === 'pitch') {
+          // Pitch-side (the earlier default): close and low beside play, leading the ball a little
+          // in the direction it travels, widening gently for a long ball and tightening near goal.
+          // The zoom changes slowly, so it never pumps.
           const want = (inBox ? 0.88 : 1) * (1 + 0.24 * fast) * (by > 4 ? 1.08 : 1) * near;
           cs.zoom += (want - cs.zoom) * ease(1.1);
           const z = cs.zoom, lx = bx + Math.max(-8, Math.min(8, cs.vx * 0.4)), lz = bz + Math.max(-5, Math.min(5, cs.vz * 0.3));
           camTarget.set(lx * 0.9, 8 * z, 21 * z + lz * 0.5);
           tmp.set(lx * 0.97 + (inBox ? Math.sign(bx) * 2.5 : 0), 0.8, lz * 0.72); look.lerp(tmp, ease(4.5));
         }
+        else {
+          // Broadcast (default): the TV gantry high in the main stand, as at a real match. The
+          // camera slides along the gantry with play (half of the ball's distance from
+          // halfway) and a long lens frames about 32 m of pitch around the ball (less on a small
+          // screen, more for a fast break or a high ball, a little less in the box), so the picture
+          // is the flat, wide television picture rather than a camera running beside the players.
+          const small = Math.min(viewW, viewH) < 520 ? 0.86 : 1;
+          const want = (inBox ? 0.9 : 1) * (1 + 0.22 * fast) * (by > 4 ? 1.08 : 1) * small;
+          cs.zoom += (want - cs.zoom) * ease(1.1);
+          const lx = bx + Math.max(-9, Math.min(9, cs.vx * 0.45)), lz = bz + Math.max(-5, Math.min(5, cs.vz * 0.3));
+          camTarget.set(lx * 0.5, 21, W / 2 + 31);
+          tmp.set(Math.max(-(L / 2 - 9), Math.min(L / 2 - 9, lx)), 0.7, lz * 0.85); look.lerp(tmp, ease(4.5));   // never centred beyond the box: the goal stays in frame, the end stand mostly out of it
+          const d = Math.max(12, camera.position.distanceTo(look)), span = 32 * cs.zoom;
+          const hf = 2 * Math.atan(span / 2 / d), vf = 2 * Math.atan(Math.tan(hf / 2) / Math.max(0.5, camera.aspect));
+          wantFov = Math.max(9, Math.min(34, THREE.MathUtils.radToDeg(vf)));
+        }
         camera.position.lerp(camTarget, ease(3));
       }
+      if (Math.abs(camera.fov - wantFov) > 0.01) { camera.fov += (wantFov - camera.fov) * ease(3); camera.updateProjectionMatrix(); }
+      if (globalThis.__m3dDebug) globalThis.__m3dCam = { mode, fov: +camera.fov.toFixed(2), want: +wantFov.toFixed(2), aspect: +camera.aspect.toFixed(3), pos: camera.position.toArray().map(x => +x.toFixed(1)), look: look.toArray().map(x => +x.toFixed(1)), dt: +dt.toFixed(3) };   // (a test hook reads the camera)
       camera.lookAt(look);
       if (sim.net && v.introT == null) { const age = sim.t - sim.net.t0; if (age < 0.55) { const k = (1 - age / 0.55) * 0.3; camera.position.y += Math.sin(age * 46) * k; camera.position.x += Math.cos(age * 39) * k * 0.6; } }
-      if (!globalThis.__noDraw) renderer.render(scene, camera);           // (a test hook skips the drawing, keeping everything else)
+      if (!globalThis.__noDraw) { if (post && post.on) post.render(); else renderer.render(scene, camera); }   // (a test hook skips the drawing, keeping everything else)
     },
     // Builds the players and compiles every shader before the first frame is shown.
     async prepare(v, { textures = true } = {}) {
@@ -2281,6 +2495,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       const t1 = performance.now();
       // Textures (pitch, crowd, kits, faces) go to the GPU now too, not on the first frame.
       if (textures) scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'emissiveMap']) if (m[k] && m[k].isTexture) renderer.initTexture(m[k]); });
+      if (post && post.on && !globalThis.__noDraw) { try { post.render(); } catch (e) { console.warn('post-processing failed, drawing directly:', e && e.message); post.on = false; } }   // its shaders too
       for (const o of hidden) o.visible = false;
       if (globalThis.__m3dDebug) console.log('prepare', 'programs', p0, '→', renderer.info.programs.length, 'compile', Math.round(t1 - t0), 'ms', 'textures', Math.round(performance.now() - t1), 'ms');
     },
@@ -2308,6 +2523,7 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
     info() { return { programs: renderer.info.programs ? renderer.info.programs.length : null, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },
     dispose() {
       if (ro) ro.disconnect();
+      if (post) post.dispose();
       // Geometry and textures are freed; materials are left to the garbage collector so their
       // compiled shader programs stay with the shared renderer for the next match.
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.map) m.map.dispose(); }); } });

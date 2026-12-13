@@ -611,6 +611,47 @@ details summary{cursor:pointer;color:var(--dim)}
 .rq:last-child{border-bottom:0}
 @media(max-width:768px){.biz-grid{grid-template-columns:minmax(0,1fr)}.legends{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+/* Cinematic match: the 3D match fills the screen like a TV broadcast; the controls float over the
+   picture and fade while you watch (any touch, click or mouse movement brings them back); stats and
+   events open in a side panel. On a phone held upright the picture sits on top and the rest below. */
+.mo:has(> .mbox-cine){padding:0;background:#000}
+#genMoContent.mbox-cine{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden;display:flex;flex-direction:column}
+.mbox-cine>.small.dim:first-child{display:none}
+.mbox-cine .mv-bar{padding:8px 12px}
+.mbox-cine .mv3d{flex:1;min-height:0;aspect-ratio:auto;width:100%;border:0;border-radius:0;box-shadow:none}
+.mbox-cine .mv-ctl{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;margin:0;flex-wrap:nowrap;gap:5px;align-items:center;padding:6px 8px;border-radius:12px;background:rgba(6,10,18,.68);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:opacity .35s,transform .35s;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+.mbox-cine .mv-ctl .btn,.mbox-cine .mv-ctl select{flex-shrink:0}
+.mbox-cine.hud-idle .mv-ctl{opacity:0;transform:translate(-50%,14px);pointer-events:none}
+.mbox-cine.hud-idle .mv-cam{opacity:0;pointer-events:none}
+.mbox-cine .mv-cam{transition:opacity .35s}
+.mv-side{display:contents}
+.mbox-cine .mv-side{position:absolute;right:10px;top:54px;bottom:78px;width:min(340px,42vw);z-index:6;display:none;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(6,10,18,.82);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow-y:auto;color:#fff}
+.mbox-cine.side-on .mv-side{display:flex}
+.mbox-cine .mv-side .mv-stats{margin-top:0}
+.mbox-cine .mv-side .mv-feed{max-height:none;flex:1;margin:0;background:transparent;border:0;padding:0}
+.mv-cine-only,.mv-rot{display:none}
+.mbox-cine .mv-cine-only{display:inline-flex}
+.mbox-cine .mv-radar{bottom:12px;transition:bottom .35s}
+.mbox-cine:not(.hud-idle) .mv-radar{bottom:68px}
+.mbox-cine .mv3d .mv-cap{bottom:104px;transition:bottom .35s}
+.mbox-cine:not(.hud-idle) .mv3d .mv-cap{bottom:160px}
+.mbox-cine .mv-replay{transition:bottom .35s}
+.mbox-cine:not(.hud-idle) .mv-replay{bottom:68px}
+.mbox-cine .mv-bug{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
+.mbox-cine .mv-cam{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top))}
+@media(max-height:500px){.mbox-cine .mv-radar{width:92px;height:59px}.mbox-cine .mv-bug{height:24px;font-size:13px}.mbox-cine .mv-ctl{padding:4px 6px;gap:4px}.mbox-cine .mv-ctl .btn{min-height:30px;padding:4px 9px}.mbox-cine:not(.hud-idle) .mv-radar,.mbox-cine:not(.hud-idle) .mv-replay{bottom:54px}.mbox-cine .mv3d .mv-cap{bottom:76px}.mbox-cine:not(.hud-idle) .mv3d .mv-cap{bottom:118px}.mbox-cine .mv-side{top:44px;bottom:58px}}
+@media(orientation:portrait) and (max-width:760px){
+  #genMoContent.mbox-cine{overflow-y:auto}
+  .mbox-cine .mv3d{flex:none;aspect-ratio:4/3}
+  .mbox-cine .mv-ctl,.mbox-cine.hud-idle .mv-ctl{position:static;transform:none;opacity:1;pointer-events:auto;margin:10px auto 0;flex-wrap:wrap;justify-content:center;max-width:none;background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .mbox-cine.hud-idle .mv-cam{opacity:1;pointer-events:auto}
+  .mbox-cine .mv-side,.mbox-cine.side-on .mv-side{display:flex;position:static;width:auto;background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;padding:6px 14px 18px;overflow:visible}
+  .mbox-cine .mv-radar,.mbox-cine:not(.hud-idle) .mv-radar{bottom:8px}
+  .mbox-cine .mv3d .mv-cap,.mbox-cine:not(.hud-idle) .mv3d .mv-cap{bottom:64px}
+  .mbox-cine .mv-replay,.mbox-cine:not(.hud-idle) .mv-replay{bottom:10px}
+  .mbox-cine [data-side-btn]{display:none}
+  .mbox-cine .mv-rot{display:block;text-align:center;font-size:12px;color:#9fb0c4;margin-top:8px}
+}
 </style>
 </head>
 <body>
@@ -953,8 +994,9 @@ function showFullTime(m, next){
 
 // ── Broadcast layer for the 3D match: score bug, radar, pre-match fly-over, goal replays ──
 const INTRO_LEN = 3.4;
-// Broadcast (default) is the close, ball-leading TV view; Standard is the earlier, higher TV view.
-const CAMS = [['tv', 'Broadcast'], ['std', 'Standard'], ['close', 'Follow'], ['high', 'Tactical'], ['wide', 'Wide'], ['goal', 'Goal']];
+// Broadcast (default) is the TV gantry's long lens high in the main stand; Pitch-side is the earlier
+// close, ball-leading view beside play; Standard is the older, higher pitch-side view.
+const CAMS = [['tv', 'Broadcast'], ['pitch', 'Pitch-side'], ['std', 'Standard'], ['close', 'Follow'], ['high', 'Tactical'], ['wide', 'Wide'], ['goal', 'Goal']];
 function abbr(name, other){
   const w = String(name || '').replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean);
   let a = (w[0] || '???').slice(0, 3).toUpperCase();
@@ -990,12 +1032,48 @@ function cycleCam(){
   const b = document.getElementById('mvCamBtn'); if (b) b.textContent = '🎥 ' + CAMS[(i + 1) % CAMS.length][1];
 }
 function toggleFull(){
-  const el = document.getElementById('mv3d'); if (!el) return;
+  const el = document.querySelector('#genMoContent.mbox-cine') || document.getElementById('mv3d'); if (!el) return;
   if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
   if (el.classList.contains('mv-max')) { el.classList.remove('mv-max'); return; }
   const go = el.requestFullscreen || el.webkitRequestFullscreen;
   if (go) Promise.resolve(go.call(el)).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch {} }).catch(() => el.classList.add('mv-max'));
   else el.classList.add('mv-max');
+}
+// Cinematic match: the controls fade after a few seconds of watching and come back with any touch,
+// click, mouse movement or key; they stay while the pointer is on them, the side panel is open or
+// the match is paused.
+let CINE = null;
+function cineBox(){ const b = document.getElementById('genMoContent'); return b && b.classList.contains('mbox-cine') ? b : null; }
+function cineStart(){
+  const box = document.getElementById('genMoContent');
+  box.classList.add('mbox-cine'); box.classList.remove('hud-idle', 'side-on');
+  if (CINE) return cineWake();
+  const onHud = e => !!(e.target && e.target.closest && e.target.closest('.mv-ctl,.mv-side,.mv-cam'));
+  CINE = { timer: 0, over: false, on: {
+    pointermove: () => cineWake(), pointerdown: () => cineWake(), wheel: () => cineWake(),
+    pointerover: e => { if (CINE && onHud(e)) CINE.over = true; }, pointerout: e => { if (CINE && onHud(e)) CINE.over = false; } } };
+  for (const [ev, fn] of Object.entries(CINE.on)) box.addEventListener(ev, fn, { passive: true });
+  cineWake();
+}
+function cineStop(){ if (!CINE) return; clearTimeout(CINE.timer); const box = document.getElementById('genMoContent'); for (const [ev, fn] of Object.entries(CINE.on)) box.removeEventListener(ev, fn, { passive: true }); CINE = null; }
+function cineWake(){
+  const box = cineBox(); if (!box || !CINE) return;
+  box.classList.remove('hud-idle');
+  clearTimeout(CINE.timer);
+  CINE.timer = setTimeout(function idle(){
+    const b = cineBox(); if (!b || !CINE) return;
+    if (CINE.over || b.classList.contains('side-on') || (VIEW && VIEW.paused)) { CINE.timer = setTimeout(idle, 1500); return; }
+    b.classList.add('hud-idle');
+  }, 3500);
+}
+function toggleSide(){ const b = cineBox(); if (!b) return; b.classList.toggle('side-on'); cineWake(); }
+function toggleCinema(){
+  PREFS.cinema = PREFS.cinema === false; savePrefs();
+  const box = document.getElementById('genMoContent'), btn = document.getElementById('mvCine');
+  if (!document.getElementById('mv3d')) return;
+  if (PREFS.cinema) cineStart();
+  else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); box.classList.remove('mbox-cine', 'hud-idle', 'side-on'); cineStop(); }
+  if (btn) btn.textContent = PREFS.cinema ? '🗗 Window' : '⛶ Cinema';
 }
 function hudInit(v){
   const hue = { home: v.m.lineups.homeHue ?? 210, away: v.m.lineups.awayHue ?? 0 };
@@ -1143,15 +1221,17 @@ function playHalf(match, fromMin, toMin, done){
   openMo('genMo');
   const use3d = mode === '3d' && typeof Worker !== 'undefined';
   if (use3d) document.getElementById('genMoContent').classList.add('mbox-match');   // a bigger picture for the 3D match
+  if (use3d && PREFS.cinema !== false) cineStart();                                  // or the whole screen, like a TV broadcast
   document.getElementById('genMoContent').innerHTML = `
     <div class="small dim" style="text-align:center">${esc(m.compName || '')}</div>
     <div class="mv-bar"><div class="mv-score" id="mvScore"></div><div class="mv-clock" id="mvClock"></div></div>
     ${mode === 'commentary' ? '<div class="mv-log" id="mvLog"><div class="small dim" style="padding:6px 2px">Live commentary</div></div>' : use3d ? `<div class="mv3d" id="mv3d" onclick="skipCinema()"><div class="mv-flash" id="mvFlash">GOAL!</div><div class="mv-label" id="mvLabel"></div><div class="mv-cam"><button id="mvCamBtn" onclick="event.stopPropagation();cycleCam()">🎥 TV</button><button onclick="event.stopPropagation();toggleFull()" title="Full screen" aria-label="Full screen">⛶</button></div><div class="mv-bug" id="mvBug"></div><canvas class="mv-radar" id="mvRadar" width="168" height="108"></canvas><div class="mv-replay" id="mvReplay">REPLAY</div><div class="mv-cap" id="mvCap"></div><div class="mv-intro" id="mvIntro"></div><div class="mv-prep" id="mvPrep">Preparing the stadium…</div></div>` : '<div class="mv-wrap"><canvas class="mv-canvas" id="mvCanvas" width="680" height="420"></canvas><div class="mv-cap" id="mvCap"></div></div>'}
-    <div class="row mt8">${[1, 2, 4, 8].map(s => `<button class="btn bsm ${((PREFS.speed || 2) === s) ? 'bact' : 'bg'}" onclick="setSpeed(${s})">${s}×</button>`).join('')}
+    <div class="row mt8 mv-ctl">${[1, 2, 4, 8].map(s => `<button class="btn bsm ${((PREFS.speed || 2) === s) ? 'bact' : 'bg'}" onclick="setSpeed(${s})">${s}×</button>`).join('')}
       <button class="btn bsm bg" id="mvPause" onclick="togglePause()" title="Pause to change tactics, shape and players (Space)">⏸ Pause</button>
       <select onchange="PREFS.viewMode=this.value;savePrefs()" style="width:auto;padding:4px 6px;font-size:11px">${VIEW_MODES.map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button class="btn bsm bg" id="mvSnd" onclick="toggleSound()" title="Sound (X)">${PREFS.sound === false ? '🔇' : '🔊'}</button><button class="btn bsm bg" id="mvComm" onclick="toggleCommentary()" title="Spoken commentary">${PREFS.speech === false ? '🎙 Off' : '🎙 On'}</button></div>
-    <div class="mv-stats" id="mvStats"></div><div class="mv-feed" id="mvFeed"></div>`;
+      <button class="btn bsm bg" id="mvSnd" onclick="toggleSound()" title="Sound (X)">${PREFS.sound === false ? '🔇' : '🔊'}</button><button class="btn bsm bg" id="mvComm" onclick="toggleCommentary()" title="Spoken commentary">${PREFS.speech === false ? '🎙 Off' : '🎙 On'}</button>${use3d ? `<button class="btn bsm bg mv-cine-only" data-side-btn onclick="toggleSide()" title="Stats and match events (S)">📊 Stats</button><button class="btn bsm bg" id="mvCine" onclick="toggleCinema()" title="Full-screen match or a window (V)">${PREFS.cinema !== false ? '🗗 Window' : '⛶ Cinema'}</button>` : ''}</div>
+    ${use3d ? '<div class="mv-rot">↻ Turn your phone sideways for the full-screen match</div>' : ''}
+    <div class="mv-side" id="mvSide"><div class="mv-stats" id="mvStats"></div><div class="mv-feed" id="mvFeed"></div></div>`;
   const ev = m.events;
   VIEW = { m, mode, minute: fromMin, to: toMin, paused: false, done, idx: ev.filter(e => e.min <= fromMin).length,
     score: { home: ev.filter(e => e.type === 'goal' && e.side === 'home' && e.min <= fromMin).length, away: ev.filter(e => e.type === 'goal' && e.side === 'away' && e.min <= fromMin).length },
@@ -1189,10 +1269,11 @@ function playHighlights(back){
   openMo('genMo');
   const box = document.getElementById('genMoContent');
   box.classList.add('mvx', 'mbox-match');
+  if (PREFS.cinema !== false) cineStart();
   box.innerHTML = `<div class="small dim" style="text-align:center">Highlights · ${esc(m.home)} v ${esc(m.away)}</div>
     <div class="mv3d" id="mv3d" onclick="HV && (HV.skip = true)"><div class="mv-replay on" id="mvReplay">REPLAY</div>
       <div id="hlCap" style="position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(8,12,20,.78);color:#fff;padding:5px 12px;border-radius:6px;font-weight:700;font-size:14px;z-index:3;white-space:nowrap"></div></div>
-    <div class="row mt8"><span class="small dim" id="hlCount"></span><button class="btn bsm bg" onclick="HV && (HV.skip = true)">Next ⏭</button><button class="btn bsm bp" id="hlBack">Back to the report</button></div>`;
+    <div class="row mt8 mv-ctl"><span class="small dim" id="hlCount"></span><button class="btn bsm bg" onclick="HV && (HV.skip = true)">Next ⏭</button><button class="btn bsm bp" id="hlBack">Back to the report</button></div>`;
   const hv = HV = { m, k: 0, clips, three: null, skip: false, closed: false, last: performance.now() };
   const close = () => { if (hv.closed) return; hv.closed = true; if (HV === hv) HV = null; try { hv.three && hv.three.dispose && hv.three.dispose(); } catch {} back(); };
   document.getElementById('hlBack').onclick = close;
@@ -1253,7 +1334,7 @@ async function start3D(v){
     if (!reused && v.minute === 0 && PREFS.intro !== false && (PREFS.speed || 2) <= 4) { v.intro = INTRO_LEN; showIntroCard(v); }
   } catch (e) {
     console.warn('3D unavailable, using 2D', e);
-    document.getElementById('genMoContent').classList.remove('mvx');
+    document.getElementById('genMoContent').classList.remove('mvx', 'mbox-cine', 'hud-idle', 'side-on'); cineStop();
     const box = document.getElementById('mv3d');
     if (box) box.outerHTML = '<div class="mv-wrap"><canvas class="mv-canvas" id="mvCanvas" width="680" height="420"></canvas></div>';
   }
@@ -3813,7 +3894,8 @@ function rSettings(){
       <label class="lbl">Theme</label><div class="row" style="margin-bottom:10px">${['dark', 'light'].map(t => `<button class="btn bsm ${(PREFS.theme || 'dark') === t ? 'bact' : 'bg'}" onclick="PREFS.theme='${t}';savePrefs();applyPrefs();renderSection('settings')">${t}</button>`).join('')}</div>
       <label class="lbl">Text size</label><div class="row" style="margin-bottom:10px">${['normal', 'large'].map(t => `<button class="btn bsm ${(PREFS.size || 'normal') === t ? 'bact' : 'bg'}" onclick="PREFS.size='${t}';savePrefs();applyPrefs();renderSection('settings')">${t}</button>`).join('')}</div>
       <label class="lbl">Match view</label><select onchange="PREFS.viewMode=this.value;savePrefs()">${VIEW_MODES.map(([v, l]) => `<option value="${v}" ${(PREFS.viewMode || '3d') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <label class="lbl mt12">3D graphics quality</label><select onchange="PREFS.gfx=this.value;savePrefs()">${[['auto', 'Automatic (decides from your device)'], ['low', 'Low — smoothest on older phones'], ['high', 'High — sharper, with shadows']].map(([k, l]) => `<option value="${k}" ${(PREFS.gfx || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="lbl mt12">3D match presentation</label><select onchange="PREFS.cinema=this.value==='cinema';savePrefs()">${[['cinema', 'Cinema — the match fills the screen like a TV broadcast'], ['window', 'Window — the match in a panel with the stats below']].map(([k, l]) => `<option value="${k}" ${(PREFS.cinema !== false ? 'cinema' : 'window') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="lbl mt12">3D graphics quality</label><select onchange="PREFS.gfx=this.value;savePrefs()">${[['auto', 'Automatic (decides from your device)'], ['low', 'Low — smoothest on older phones'], ['high', 'High — sharper, with shadows, glow and the TV grade']].map(([k, l]) => `<option value="${k}" ${(PREFS.gfx || 'auto') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">3D weather</label><select onchange="PREFS.weather=this.value;savePrefs()">${[['on', 'Changes by fixture — rain, wind, and snow in winter'], ['off', 'Always dry and calm']].map(([k, l]) => `<option value="${k}" ${(PREFS.weather || 'on') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">Close-ups and portraits (player cards, award ceremonies, Player Studio)</label><select onchange="PREFS.realBodies=this.value==='on';savePrefs();renderSection('settings')">${[['on', 'Athletes — his own face, build, hair and beard; portraits rendered from him (about 2 MB, loaded once)'], ['off', 'Classic figures and drawn portraits — nothing extra to load']].map(([k, l]) => `<option value="${k}" ${(PREFS.realBodies !== false ? 'on' : 'off') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <label class="lbl mt12">Portrait style</label><select onchange="PREFS.portraitStyle=this.value;savePrefs();renderSection('settings')">${[['studio', 'Studio — a dark backdrop with a touch of his club colours'], ['light', 'Headshot — a light grey backdrop, like official club photos']].map(([k, l]) => `<option value="${k}" ${portraitStyle() === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -3851,7 +3933,7 @@ async function acceptSponsor(i){
 }
 
 // ── shell ───────────────────────────────────────────────────────────
-function openMo(id){ const el = document.getElementById(id); el.classList.remove('hidden'); const b = el.querySelector('.mbox'); if (b) b.classList.remove('mbox-wide', 'mbox-match'); }
+function openMo(id){ const el = document.getElementById(id); el.classList.remove('hidden'); const b = el.querySelector('.mbox'); if (b) b.classList.remove('mbox-wide', 'mbox-match', 'mbox-cine', 'hud-idle', 'side-on'); if (id === 'genMo') cineStop(); }
 function closeMo(id){ document.getElementById(id).classList.add('hidden'); if (id === 'genMo') stopAward(); }
 document.getElementById('genMo').addEventListener('click', e => { if (e.target.id === 'genMo' && !STATE?.liveMatch) closeMo('genMo'); });
 function notify(msg, type = 'i'){
@@ -4263,11 +4345,14 @@ function onKey(e){
   if (PICK) return;
   if (moOpen && VIEW && !VIEW.finished) {   // a match is playing: its own keys
     const k = e.key.toLowerCase(), live = document.getElementById('liveMo');
+    cineWake();
     if (live && !live.classList.contains('hidden') && live.contains(e.target) && e.key !== ' ') return;
     if (e.key === ' ') { e.preventDefault(); if (e.target && e.target.blur) e.target.blur(); togglePause(); }
     else if (['1', '2', '4', '8'].includes(e.key)) setSpeed(+e.key);
     else if (k === 'c' && document.getElementById('mvCamBtn')) cycleCam();
     else if (k === 'f' && document.getElementById('mv3d')) toggleFull();
+    else if (k === 's' && cineBox()) toggleSide();
+    else if (k === 'v' && document.getElementById('mv3d')) toggleCinema();
     else if (k === 'x') toggleSound();
     return;
   }

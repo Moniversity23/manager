@@ -17,8 +17,11 @@ MongoDB saves with a gzip-file fallback.
   15 achievements.
 - **International football:** national teams pick their best 23; Nations League every season (two groups, five
   matchdays, a final), World Nations Cup every second summer, Elo world rankings, caps and international goals.
-- **Matchday:** **3D stadium view** (three.js: day games and floodlit night games, stands and crowd, TV / close /
-  tactical / behind-goal cameras, full-screen landscape on phones) with a broadcast score bug and clock, a radar
+- **Matchday:** **3D stadium view** in **cinema mode** — the match fills the screen like a TV broadcast, the
+  controls fade while you watch, stats open in a side panel (or a window, if you prefer). three.js: day games and
+  floodlit night games, stands and crowd, a TV-gantry broadcast camera with a long lens, plus pitch-side / follow /
+  tactical / behind-goal cameras; on High, physically based grass, seats and crowd, bloom and a broadcast colour
+  grade. A broadcast score bug and clock, a radar
   minimap, a pre-match fly-over and slow-motion goal replays. Referee (shows cards), two assistant referees
   with flags, a fourth official with the substitution board; headers, first touches, keeper catches, punches
   and dives, shot blocks, injuries and per-player celebrations; a wide camera and a graphics-quality setting.

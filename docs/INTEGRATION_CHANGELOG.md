@@ -1030,6 +1030,46 @@ And the world field `managers`. A save made before this section loads with none 
 * Screenshots: desktop and phone, `docs/evidence/universe/` (see its README).
 * Not tested on a real phone.
 
+## The broadcast look: TV gantry camera, cinema mode, physically based stadium and grade (2026-12-13)
+* **Before:** the default "Broadcast" camera ran low (8 m) and close (21 m) beside play with a 36°
+  lens, so far players were tiny and the stands filled the frame near goal. The 3D match was a box
+  inside a dialog with the controls and stats below it. The stadium, pitch and ball used plain lit
+  (Lambert) materials; the crowd was one box per fan, one coarse row per 1.2 m step.
+* **Change:**
+  * **Camera:** the default Broadcast camera is now the TV gantry: 21 m up, 31 m behind the near
+    touchline, sliding half the ball's distance from halfway, with a long lens (about 9°–34°,
+    usually 15°–18°) that frames about 32 m of pitch around the ball. It never aims beyond the edge
+    of the box. The earlier camera is kept as **Pitch-side** in the camera list. Eyes and lips switch
+    on by apparent size, not distance, so the long lens does not hide them.
+  * **Cinema mode (default):** the match fills the screen. Score bug, camera and radar sit on the
+    picture; the controls float at the bottom and fade after 3.5 s of watching (touch, click, mouse
+    or any key brings them back; they stay while paused, hovered or with the stats open). 📊 Stats
+    (S) opens stats and events in a side panel; 🗗 Window (V) returns to the dialog; ⛶ (F) makes the
+    whole layer full screen and locks landscape where the browser allows. A phone held upright
+    shows the picture (4:3) on top with controls, stats and events below, and a hint to turn the
+    phone. The highlights reel uses the same layout. Settings → 3D match presentation.
+  * **Quality tiers:** High (and Automatic on desktops) gets physically based pitch, stands, crowd
+    and ball, a 14 px/m pitch with tiling grass-blade detail and view-dependent mowing stripes,
+    seats in club colours, two rows per tier at 0.62 m spacing, a muted crowd mix, a lower,
+    warmer afternoon sun, and post-processing: a multisampled HDR buffer (at most about 2 MP),
+    bloom, the filmic tone curve and a broadcast grade (gentle S-curve, a touch more colour, warm
+    highlights and cool shadows, soft vignette). On Automatic, a device that cannot keep 25 fps
+    drops bloom, then the post-processing. Phones with 8 GB or more on Automatic keep the phone
+    settings (no shadows, coarse crowd) but get the physically based stadium and the grade. Other
+    phones and Low are unchanged apart from the camera, the layout and the crowd figures.
+  * **Crowd figures:** a torso and a head (skin tone chosen per fan in the shader) instead of a box,
+    each fan turned a little and sized 92–108%.
+  * **Stadium:** roofs sit about a metre higher with a dark fascia, so the gantry sees the back rows.
+* **Files:** `public/match3d.js` (`grassDetailTexture`, `pitchMaterial`, `seatTexture`,
+  `rowGeometry`, `fanGeometry`, `buildStands`, `GRADE_SHADER`, `makePost`, the camera block in
+  `render`), `public/index.html` (cinema CSS, `cineStart`/`cineWake`/`toggleSide`/`toggleCinema`,
+  `toggleFull`, the camera list, settings, keys), `scripts/build-web.js` (vendors the post-processing
+  add-ons), `public/sw.js` (v35, caches them).
+* **Tests:** the full suite (240) passes. Checked in headless Chrome (software WebGL): desktop
+  1600 × 900 day and night on High, phone landscape 844 × 390 on Automatic, phone portrait
+  390 × 844 on Low, Pitch-side camera, window mode and the highlights reel; no console errors.
+* **Not measured:** frame rate on a real phone or GPU.
+
 ## Remaining issues
 * **Turning while running:** below sprint speed the planted foot now stays put. A sprinter and the
   player on the ball still turn about their middle, and there is no plant-and-cut clip.

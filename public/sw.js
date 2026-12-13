@@ -5,11 +5,13 @@
 // Until v29 the shell list named five Studio files twice. Cache.addAll() rejects a list with
 // duplicates, so this worker never installed and the app had no offline mode. Now every file is
 // cached on its own: a missing optional file is skipped instead of failing the whole install.
-const CACHE = 'gaffer-shell-v34';
+const CACHE = 'gaffer-shell-v35';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'engine.worker.js'];
 const SHELL = [...new Set([...CORE, 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'sound.js', 'commentary.js', 'ball.js', 'appearance.js', 'match3d.js', 'portraits.js',
   'vendor/three.module.min.js', 'vendor/jsm/loaders/GLTFLoader.js', 'vendor/jsm/utils/SkeletonUtils.js', 'vendor/jsm/utils/BufferGeometryUtils.js', 'vendor/jsm/exporters/GLTFExporter.js', 'vendor/jsm/environments/RoomEnvironment.js',
+  'vendor/jsm/postprocessing/EffectComposer.js', 'vendor/jsm/postprocessing/Pass.js', 'vendor/jsm/postprocessing/ShaderPass.js', 'vendor/jsm/postprocessing/MaskPass.js', 'vendor/jsm/postprocessing/RenderPass.js',
+  'vendor/jsm/postprocessing/UnrealBloomPass.js', 'vendor/jsm/postprocessing/OutputPass.js', 'vendor/jsm/shaders/CopyShader.js', 'vendor/jsm/shaders/LuminosityHighPassShader.js', 'vendor/jsm/shaders/OutputShader.js',
   'models/footballer.glb', 'models/footballer-anims.json',
   'studio/', 'studio/index.html', 'studio/js/app.js', 'studio/css/studio.css', 'studio/css/modern.css'])];
 // Big files that only change with a new version (athletes, hairstyles, crowd and commentary audio):
