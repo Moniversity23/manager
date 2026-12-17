@@ -552,6 +552,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .form-strip{display:flex;gap:5px}
 .form-result{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-family:var(--fm);font-size:9px;font-weight:700;background:rgba(255,255,255,.12);color:#f4f7ed}
 .form-w{background:#508342}.form-d{background:#687567}.form-l{background:#a55049}
+.lvl-card{display:flex;align-items:center;gap:14px;padding:12px 14px}
+.lvl-badge{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-family:var(--fm);font-weight:800;font-size:18px;color:#0b1a10;background:conic-gradient(from 200deg,#ffd54a,#9be15d,#3fd1b5,#ffd54a);box-shadow:0 0 0 3px rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.35)}
+.lvl-main{flex:1;min-width:0}.lvl-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.lvl-bar{height:8px;border-radius:6px;background:rgba(127,127,127,.22);overflow:hidden;margin-bottom:4px}.lvl-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#3fd1b5,#9be15d,#ffd54a);transition:width .6s}
+.scout-card .sc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:10px}
+.scout-card .kpi-l{margin-bottom:5px}.sc-vs{display:flex;align-items:center;gap:6px;font-family:var(--fm)}.sc-vs b{font-size:15px}
+.sc-bar{flex:1;height:6px;border-radius:4px;background:rgba(220,80,70,.55);overflow:hidden}.sc-bar i{display:block;height:100%;background:var(--ac)}
+.sc-adv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--bd)}
+.analysis{padding:10px 12px;margin-bottom:10px;border-left:3px solid var(--ac)}
 .matchday-rank{padding-left:10px;border-left:1px solid rgba(221,239,204,.18)}
 .hero-go{align-items:flex-end}
 .hero-go .bm{min-height:43px;padding:10px 19px;font-size:15px;letter-spacing:.035em}
@@ -579,7 +588,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .mv-cam button:hover{border-color:var(--ac)}
 #continueBtn{border-radius:12px;min-height:48px;padding-inline:20px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
 .welcome{background:radial-gradient(ellipse at 50% 42%,rgba(96,142,55,.18),transparent 48%),var(--bg)}
-.wtitle{background:linear-gradient(160deg,#f8fbf2,#cfecaa 52%,#8dc457);letter-spacing:.12em}
+.wtitle{background:linear-gradient(160deg,#f8fbf2,#cfecaa 52%,#8dc457);-webkit-background-clip:text;background-clip:text;letter-spacing:.12em}
 @media(max-width:980px){#sc{padding:18px 18px 100px}#sc:has(.matchday-hero)>.g2{grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr)}.tb{padding:0 16px}.tb-stats{gap:12px}.tbi{padding-right:10px}}
 @media(max-width:768px){.sb{width:min(300px,86vw)}#sc{padding:14px 13px calc(var(--bbh) + 24px)}.matchday-hero{padding:17px 16px 14px;min-height:0}.matchday-fixture{grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr);gap:5px;margin:20px auto 17px}.matchday-team b{font-size:17px}.team-crest{width:44px;height:50px;font-size:14px}.matchday-vs>b{font-size:29px}.matchday-vs>span{max-width:72px;font-size:7px}.matchday-top{align-items:flex-start;flex-direction:column;gap:7px}.matchday-meta{font-size:8px}.matchday-bottom{align-items:flex-start;flex-direction:column}.hero-go{width:100%;align-items:stretch}.hero-go .bm{display:inline-flex}.hero-links{justify-content:center}.matchday-rank{font-size:8px}#sc:has(.matchday-hero)>.g2{grid-template-columns:minmax(0,1fr)}.card{padding:14px}.mv-bug{height:25px}}
 @media(max-width:420px){.matchday-team b{font-size:14px}.matchday-team small{font-size:7px}.matchday-fixture{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr)}.matchday-vs>b{font-size:24px}.matchday-rank{width:100%;padding:0;border:0}.matchday-form{gap:7px}.matchday-meta{letter-spacing:.04em}.hero-go .bm{width:100%}.tb-stats .tbi:nth-child(2){display:none}}
@@ -968,13 +977,19 @@ function updateTopbar(){
   if (!STATE) return;
   document.getElementById('sbBadge').textContent = (STATE.club || '?').charAt(0);
   document.getElementById('sbName').textContent = STATE.club;
-  document.getElementById('sbLeague').textContent = `${STATE.leagueName} · Div ${STATE.division}`;
+  document.getElementById('sbLeague').textContent = `${STATE.leagueName} · ${tierName(STATE.division)}`;
   document.getElementById('sbWeek').textContent = `${STATE.seasonLabel} · Week ${STATE.week}/${STATE.totalWeeks}`;
   document.getElementById('tbStats').innerHTML = `
     <div class="tbi"><span class="tbl">Balance</span><span class="tbv ${STATE.finances>=0?'up':'dn'}">${money(STATE.finances)}</span></div>
     <div class="tbi"><span class="tbl">Position</span><span class="tbv">${STATE.position && STATE.week > 0 ? ordinal(STATE.position) : '–'} · ${STATE.points}pt</span></div>
     <div class="tbi"><span class="tbl">Week</span><span class="tbv">${STATE.week}/${STATE.totalWeeks}</span></div>
     <div class="tbi"><span class="tbl">League</span><span class="tbv">${esc(STATE.leagueName)}</span></div>`;
+  const cl = STATE.career;
+  if (cl) {
+    const was = PREFS.mgrLevel, mk = STATE.manager && STATE.manager.name;
+    if (was != null && PREFS.mgrName === mk && cl.level > was && cl.level - was < 4) notify(`⬆️ Level ${cl.level}: ${cl.title}`, 'g');
+    if (was !== cl.level || PREFS.mgrName !== mk) { PREFS.mgrLevel = cl.level; PREFS.mgrName = mk; savePrefs(); }
+  }
   const w = STATE.transferWindow || {};
   document.getElementById('winPill').innerHTML = `<div class="win-pill ${w.open?'win-open':'win-closed'}" title="Transfer window">${esc(w.label || '')}</div>${MODE === 'offline' ? '<span class="mode-pill" title="The game runs in this browser; saves stay on this device">OFFLINE</span>' : ''}`;
   const btn = document.getElementById('continueBtn');
@@ -1199,7 +1214,7 @@ function ltNext(v){
 function xiCard(v, key){
   const lu = (v.m.lineups || {})[key] || [], f = (v.m.formations || {})[key] || (key === v.m.myKey ? v.m.formation : '') || '';
   const spots = formationSpots(f, lu), nums = (v.nums || {})[key] || [];
-  const dots = lu.map((p, i) => `<div class="xi-d${p.cap ? ' c' : ''}" style="${spotCss(spots[i])}"><em>${nums[i] ?? ''}</em><span>${esc(surname(p.name))}</span></div>`).join('');
+  const sheet = sheetNames(lu), dots = lu.map((p, i) => `<div class="xi-d${p.cap ? ' c' : ''}" style="${spotCss(spots[i])}"><em>${nums[i] ?? ''}</em><span>${esc(sheet[i])}</span></div>`).join('');
   return `<div class="xi-card ${key === 'home' ? 'l' : 'r'}" style="--k:hsl(${v.hud.hue[key]},78%,50%)"><div class="xi-sub">Starting XI</div><div class="xi-h"><b>${esc(key === 'home' ? v.m.home : v.m.away)}</b><span>${esc(f)}</span></div><div class="xi-p"><div class="xi-box t"></div><div class="xi-box b"></div>${dots}</div></div>`;
 }
 const XI_AT = 3.2, XI_LEN = 3.6;                       // the line-ups follow the VS card, one team each
@@ -1629,6 +1644,10 @@ function applyAudioPrefs(){
 }
 function audioStop(){ try { if (window.GafferCommentary) window.GafferCommentary.stop(); } catch {} try { if (window.GafferSound) window.GafferSound.stopAll(); } catch {} }
 const surname = n => String(n || '').split(' ').slice(-1)[0];
+// A league's place in its country's pyramid, in words ("Top flight", "2nd tier").
+function tierName(n) { return (n | 0) <= 1 ? 'Top flight' : `${n}${n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'} tier`; }
+// Surnames for a team sheet, with an initial where two players share one ("A. Okafor", "K. Okafor").
+function sheetNames(list) { const n = {}; for (const p of list) { const s = surname(p && p.name); n[s] = (n[s] || 0) + 1; } return list.map(p => { const nm = String((p && p.name) || ''), s = surname(nm); return n[s] > 1 && nm.includes(' ') ? `${nm[0]}. ${s}` : s; }); }
 const clubOf = (v, side) => (side === 'home' ? v.m.home : v.m.away);
 const goalSideX = side => (side === 'home' ? 0.98 : 0.02);
 // Squad numbers, kept the same way as the 3D kits: keeper 1, the others 2–11 in lineup order, subs 12+.
@@ -2597,8 +2616,36 @@ function matchReportHTML(m){
     ${m.ts && m.ts.corners ? `<div class="g4" style="margin-bottom:10px">${[['Corners', `${m.ts.corners[0]} – ${m.ts.corners[1]}`], ['Offsides', `${m.ts.offsides[0]} – ${m.ts.offsides[1]}`], ['Fouls', `${m.ts.fouls[0]} – ${m.ts.fouls[1]}`], ['Dribbles', `${m.ts.dribbles[0]} – ${m.ts.dribbles[1]}`]].map(([l, v]) => `<div class="kpi"><div class="kpi-v" style="font-size:16px">${v}</div><div class="kpi-l">${l}</div></div>`).join('')}</div>` : ''}
     ${m.motm ? `<div style="text-align:center;margin-bottom:8px" class="small">⭐ Man of the match: <b>${esc(m.motm.name)}</b> ${rb10(m.motm.rating)}</div>` : ''}
     ${m.ratings && m.myKey ? `<div style="margin-bottom:10px;text-align:center">${m.ratings[m.myKey].slice(0, 11).map(x => `<span class="rt" title="${x.st ? `${x.st.c}/${x.st.p} passes · ${x.st.t} tackles · ${x.st.i} interceptions · ${x.st.d} dribbles` : ''}">${esc(x.name.split(' ').slice(-1)[0])} ${rb10(x.rating)}${x.goals ? ' ⚽'.repeat(Math.min(3, x.goals)) : ''}</span>`).join('')}</div>${m.ratings[m.myKey].some(x => x.st) ? `<div class="small dim" style="text-align:center;margin:-4px 0 10px">${(() => { const r = m.ratings[m.myKey].filter(x => x.st); const top = (k, label) => { const b = r.slice().sort((p, q) => q.st[k] - p.st[k])[0]; return b && b.st[k] ? `${label}: <b>${esc(b.name.split(' ').slice(-1)[0])}</b> ${b.st[k]}` : ''; }; return [top('c', 'Most passes'), top('t', 'Most tackles'), top('d', 'Most dribbles')].filter(Boolean).join(' · '); })()}</div>` : ''}` : ''}
+    ${matchAnalysis(m)}
     ${m.halftime && m.halftime.talk ? `<div class="small" style="text-align:center;margin-bottom:8px">Half-time talk: <b>${esc(m.halftime.talk.kind)}</b> — the team came out <b>${esc(m.halftime.talk.effect)}</b>.</div>` : ''}
     <div class="card" style="padding:10px;max-height:260px;overflow-y:auto">${m.events.filter(e => e.type !== 'shot').length ? m.events.filter(e => e.type !== 'shot').map(e => `<div class="small" style="padding:3px 0">${e.min}' ${esc(e.text)} <span class="dim">· ${esc(e.club)}</span></div>`).join('') : '<div class="small dim">A quiet game.</div>'}</div>`;
+}
+// The assistant's reading of a match you managed: whether the result was deserved, where it was
+// won or lost, and one thing to change (or keep) for the next one.
+function matchAnalysis(m){
+  if (!m || !m.myKey) return '';
+  const me = m.myKey === 'home' ? 0 : 1, them = 1 - me, n = x => Number(x) || 0;
+  const xg = [n(m.hx), n(m.ax)], sh = [n(m.hs), n(m.as)], pos = [n(m.pos), 100 - n(m.pos)];
+  const gf = me ? m.ag : m.hg, ga = me ? m.hg : m.ag, won = gf > ga, lost = gf < ga;
+  const acc = m.ts && m.ts.passAccuracy ? [n(m.ts.passAccuracy[0]), n(m.ts.passAccuracy[1])] : null;
+  const lines = [];
+  if (won && xg[me] + 0.4 < xg[them]) lines.push(`We rode our luck. They made the better chances (expected goals ${xg[them].toFixed(1)} to our ${xg[me].toFixed(1)}), so the points flatter us.`);
+  else if (lost && xg[me] > xg[them] + 0.4) lines.push(`We deserved more. We made the better chances (expected goals ${xg[me].toFixed(1)} to ${xg[them].toFixed(1)}); keep faith in the approach and the goals will come.`);
+  else if (won) lines.push(`A deserved win: we made more of the chances (expected goals ${xg[me].toFixed(1)} to ${xg[them].toFixed(1)}).`);
+  else if (lost) lines.push(`They were the better side today (expected goals ${xg[them].toFixed(1)} to our ${xg[me].toFixed(1)}).`);
+  else lines.push(`Even on the chances (expected goals ${xg[me].toFixed(1)} to ${xg[them].toFixed(1)}), and a draw was about right.`);
+  if (pos[me] <= 40) lines.push(`We had the ball only ${pos[me]}% of the time.`);
+  else if (pos[me] >= 60 && xg[me] < 1) lines.push(`We kept the ball (${pos[me]}%) but did little with it: ${sh[me]} shots.`);
+  if (acc && acc[me] < 72) lines.push(`Our passing was loose (${acc[me]}% accurate).`);
+  const rt = (m.ratings && m.ratings[m.myKey] || []).slice(0, 11).filter(x => x && x.rating != null);
+  const best = rt.slice().sort((a, b) => b.rating - a.rating)[0], worst = rt.slice().sort((a, b) => a.rating - b.rating)[0];
+  if (best && best.rating >= 7.5) lines.push(`${esc(best.name)} was our best player (${Number(best.rating).toFixed(1)}).`);
+  let tip;
+  if (xg[them] >= 2) tip = 'We were opened up too often. For the next match, consider sitting deeper (low block) or fresher legs at the back.';
+  else if (xg[me] < 0.8) tip = 'We created very little. Consider a bolder approach (high press or more attacking full-backs), or a sharper forward.';
+  else if (worst && worst.rating < 6) tip = `${esc(worst.name)} struggled (${Number(worst.rating).toFixed(1)}). Consider giving someone else a chance next time.`;
+  else tip = won ? 'Keep the same approach: it is working.' : 'The approach is sound; small margins decided it.';
+  return `<div class="card analysis"><div class="ch">🧠 Assistant's analysis</div>${lines.map(l => `<div class="small" style="padding:3px 0">${l}</div>`).join('')}<div class="small" style="padding:6px 0 0;color:var(--ac)"><b>Next time:</b> ${tip}</div></div>`;
 }
 function rb10(r){ return `<b style="color:${r >= 8 ? 'var(--gold)' : r >= 7 ? 'var(--gr)' : r >= 6 ? 'var(--tx)' : 'var(--rd)'}">${Number(r).toFixed(1)}</b>`; }
 function showMatchReport(m){
@@ -2622,7 +2669,7 @@ function showSeasonEnd(s, m){
     <div class="card small">
       <div class="sr"><span>Outcome</span><b style="color:var(--ac)">${esc(s.outcome)}</b></div>
       ${s.continental ? `<div class="sr"><span>${esc(s.continental)}</span><b>${s.continentalChampion ? '🏆 Champions' : 'Taken part'}</b></div>` : ''}
-      <div class="sr"><span>Next season</span><span>${esc(s.nextLeague)} · Division ${s.nextDivision}</span></div>
+      <div class="sr"><span>Next season</span><span>${esc(s.nextLeague)} · ${tierName(s.nextDivision)}</span></div>
       <div class="sr"><span>Reputation</span><span>${s.reputation}</span></div>
       ${s.goldenBall ? `<div class="sr"><span>🌟 Golden Ball</span><b>${esc(s.goldenBall.name)} <span class="dim">(${esc(s.goldenBall.club)})</span></b></div>` : ''}
     </div>
@@ -2647,6 +2694,8 @@ function rDash(){
   return `
   ${installBanner()}
   ${heroCard()}
+  ${careerCard()}
+  ${scoutCard()}
   ${ds.stage && ds.stage !== 'ok' ? `<div class="banner red"><b style="color:var(--rd)">In debt for ${ds.seasons} season${ds.seasons > 1 ? 's' : ''}.</b> ${ds.frozen ? 'Transfer spending is frozen.' : ''} After 3 seasons in debt the board sells players. <a href="#" onclick="navTo('finances');return false" style="color:var(--bl)">Finances →</a></div>` : ''}
   ${STATE.manager && STATE.manager.status === 'sacked' ? `<div class="banner red"><b style="color:var(--rd)">You have been sacked.</b> <a href="#" onclick="navTo('career');return false" style="color:var(--bl)">Choose a new club →</a></div>` : ''}
   ${STATE.board && STATE.board.objective ? `<div class="card" style="padding:10px 14px"><div class="sr" style="border:none;padding:0"><span>🎯 ${esc(STATE.board.objective.text)}</span><span class="small">Board confidence <b style="color:${STATE.board.confidence >= 60 ? 'var(--gr)' : STATE.board.confidence >= 30 ? 'var(--or)' : 'var(--rd)'}">${STATE.board.confidence}</b></span></div></div>` : ''}
@@ -3036,11 +3085,18 @@ function suitOf(p, slot){
   const [t, c] = slotFit(p, slot), k = p.position === slot ? 'n' : c === 'var(--or)' ? 'o' : 'x';
   return { k, t, c, r: slotRating(p, slot), mark: { n: '✓', o: '≈', x: '!' }[k] };
 }
+// Whether two of your players share this surname (their cards then show an initial too).
+let SUR_CACHE = { sq: null, n: {} };
+function sharedSurname(sur){
+  const sq = STATE && STATE.squad;
+  if (SUR_CACHE.sq !== sq) { const n = {}; for (const x of sq || []) { const k = String(x.name || '').split(' ').slice(1).join(' ') || x.name; n[k] = (n[k] || 0) + 1; } SUR_CACHE = { sq, n }; }
+  return (SUR_CACHE.n[sur] || 0) > 1;
+}
 // A compact card. p: the player (or a stand-in with name, position, ovr); o: { slot, fit, act, cls, tag }.
 function miniCard(p, o = {}){
   if (!p) return `<button class="lc lc-empty ${o.cls || ''}" ${o.act ? `onclick="${o.act}"` : ''}><span class="lc-p">${esc(o.slot || '')}</span><span class="lc-n">Empty</span></button>`;
   const judged = o.suit !== undefined ? o.suit : o.slot;
-  const s = judged ? suitOf(p, judged) : null, fit = o.fit ?? p.fit, sur = String(p.name || '').split(' ').slice(1).join(' ') || p.name || '?';
+  const s = judged ? suitOf(p, judged) : null, fit = o.fit ?? p.fit, sur0 = String(p.name || '').split(' ').slice(1).join(' ') || p.name || '?', sur = sharedSurname(sur0) && String(p.name || '').includes(' ') ? `${String(p.name)[0]}. ${sur0}` : sur0;
   const title = `${p.name} — ${p.ovr ?? '?'} overall${s ? `; ${s.r} as ${judged} (${s.t.toLowerCase()})` : ''}${fit != null ? `; condition ${fit}%` : ''}`;
   return `<button class="lc ${cardTier(p.ovr ?? 0)} ${o.cls || ''}${p.injured ? ' lc-inj' : ''}" ${o.act ? `onclick="${o.act}"` : ''} title="${esc(title)}">
     <span class="lc-o">${p.ovr ?? '–'}</span><span class="lc-p">${esc(o.slot || p.position || '')}</span>${s ? `<span class="lc-s lc-s${s.k}" title="${esc(s.t)}">${s.mark}</span>` : ''}
@@ -3958,7 +4014,7 @@ function rPerf(){
 }
 function rLeagues(){
   return `<div class="sct">World</div><input id="lgSearch" placeholder="Search league or club…" oninput="filterLeagues()" style="margin-bottom:12px">
-  <div class="g2" id="leaguesGrid">${(STATE.allLeagues || []).map(l => `<div class="card" data-s="${esc((l.country + ' ' + l.name + ' ' + l.clubs.map(c => c.name).join(' ')).toLowerCase())}"><div class="ch">${esc(l.country)} — ${esc(l.name)} <span class="small dim">Div ${l.level}</span></div>${l.clubs.map(c => `<div class="sr"><span>${esc(c.name)}</span><button class="btn bg bxs" onclick="viewClub(${c.id})">View</button></div>`).join('')}</div>`).join('')}</div>`;
+  <div class="g2" id="leaguesGrid">${(STATE.allLeagues || []).map(l => `<div class="card" data-s="${esc((l.country + ' ' + l.name + ' ' + l.clubs.map(c => c.name).join(' ')).toLowerCase())}"><div class="ch">${esc(l.country)} — ${esc(l.name)} <span class="small dim">${tierName(l.level)}</span></div>${l.clubs.map(c => `<div class="sr"><span>${esc(c.name)}</span><button class="btn bg bxs" onclick="viewClub(${c.id})">View</button></div>`).join('')}</div>`).join('')}</div>`;
 }
 function filterLeagues(){ const s = document.getElementById('lgSearch').value.toLowerCase(); document.querySelectorAll('#leaguesGrid .card').forEach(c => { c.style.display = c.dataset.s.includes(s) ? '' : 'none'; }); }
 async function viewClub(id){
@@ -4464,6 +4520,42 @@ function heroCard(){
     </div>
     ${tip ? `<div class="matchday-tip">👋 <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
   </section>`;
+}
+// Your level as a manager (experience from every match, honour and season; see the engine's
+// _careerLevel), with how far it is to the next.
+function careerCard(){
+  const c = STATE.career; if (!c) return '';
+  const pct = Math.max(0, Math.min(100, Math.round((c.xp - c.from) / Math.max(1, c.to - c.from) * 100)));
+  const rec = c.p ? `${c.w}W ${c.d}D ${c.l}L` : 'No matches yet';
+  return `<div class="card lvl-card"><div class="lvl-badge">${c.level}</div><div class="lvl-main"><div class="lvl-top"><b>${esc(c.title)}</b><span class="small dim">${rec}${c.honours ? ` · ${c.honours} honour${c.honours > 1 ? 's' : ''}` : ''}</span></div>
+    <div class="lvl-bar"><i style="width:${pct}%"></i></div><div class="small dim">${c.xp - c.from} / ${c.to - c.from} XP to level ${c.level + 1} · a win earns 34, a draw 16, a trophy 500</div></div></div>`;
+}
+// The assistant's scouting report on the next opponent, with the approach he would choose.
+const TAC_NAME = { high_press: 'High press', counter: 'Counter-attack', possession: 'Possession', low_block: 'Low block' };
+function scoutAdvice(sc){
+  const d = sc.myXI - sc.oppXI, t = sc.tactic;
+  if (d <= -6) return { tac: t === 'counter' ? 'low_block' : 'counter', why: `They are stronger on paper (${sc.oppXI} to our ${sc.myXI}). Stay compact and hit them on the break.` };
+  if (d >= 6) return { tac: t === 'low_block' ? 'possession' : 'high_press', why: `We are the stronger side (${sc.myXI} to their ${sc.oppXI}). Take the game to them.` };
+  if (t === 'high_press') return { tac: 'counter', why: 'They press high, which leaves space behind their defence. Let them come and play quickly over the top.' };
+  if (t === 'possession') return { tac: 'high_press', why: 'They like to pass out from the back. Press them high and win it near their goal.' };
+  if (t === 'counter') return { tac: 'possession', why: 'They wait to break. Keep the ball and give them nothing to counter.' };
+  if (t === 'low_block') return { tac: 'possession', why: 'They sit deep. Be patient, move the ball wide and wait for the gap.' };
+  return { tac: 'possession', why: 'An even match. Control the ball and the tempo.' };
+}
+function scoutCard(){
+  const nf = STATE.nextFixture, sc = nf && nf.scout; if (!sc) return '';
+  const adv = scoutAdvice(sc), cur = STATE.tactic;
+  const form = sc.form.length ? sc.form.map(r => `<span class="form-result form-${r.toLowerCase()}">${r}</span>`).join('') : '<span class="small dim">No games yet</span>';
+  const bar = (a, b) => { const t = Math.max(1, a + b); return `<div class="sc-bar"><i style="width:${Math.round(a / t * 100)}%"></i></div>`; };
+  return `<div class="card scout-card"><div class="ch">🔎 Scouting report: ${esc(sc.club)}</div>
+    <div class="sc-grid">
+      <div><div class="kpi-l">Strength (best XI)</div><div class="sc-vs"><b>${sc.myXI}</b><span class="dim">us</span>${bar(sc.myXI, sc.oppXI)}<span class="dim">them</span><b>${sc.oppXI}</b></div></div>
+      <div><div class="kpi-l">Their form</div><div class="form-strip">${form}</div>${sc.played ? `<div class="small dim">${sc.gf} scored, ${sc.ga} conceded in ${sc.played}</div>` : ''}</div>
+      <div><div class="kpi-l">Their set-up</div><div class="small"><b>${esc(sc.formation || '?')}</b> · ${esc(TAC_NAME[sc.tactic] || sc.tactic || '?')}${sc.position ? ` · ${ordinal(sc.position)} in the table` : sc.league ? ` · ${esc(sc.league)}` : ''}</div></div>
+      <div><div class="kpi-l">Players to watch</div><div class="small">${sc.danger.map(p => `<a href="#" class="lnk" onclick="showPlayer(${p.id});return false">${esc(p.name)}</a> <span class="dim">${esc(p.position)} · ${p.ovr}${p.goals ? ` · ${p.goals} goals` : ''}</span>`).join('<br>') || '—'}</div></div>
+    </div>
+    <div class="sc-adv"><div class="small"><b>Assistant:</b> ${adv.why}</div>${cur === adv.tac ? `<span class="tag tg">${esc(TAC_NAME[adv.tac])} ✓</span>` : `<button class="btn bac bxs" onclick="setTac('tactic','${adv.tac}')">Play ${esc(TAC_NAME[adv.tac])}</button>`}</div>
+  </div>`;
 }
 function radar(a){
   const keys = Object.keys(a), n = keys.length, R = 62, C = 80;

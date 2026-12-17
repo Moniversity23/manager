@@ -1216,3 +1216,30 @@ And the world field `managers`. A save made before this section loads with none 
 * **Not built:** player exchanges between affiliate clubs (affiliates take loans, share scouting and show their best youngster), and job interviews (applying for a job is decided by reputation, as before).
 * Sound was not checked on a real Android or iOS device, nor as an installed app.
 * Real-phone frame rate and first-half start on a real GPU were not measured.
+
+## Realism and engagement upgrade (2026-12-17)
+* **Before:** close-up faces looked flat (no creases or shading baked into the skin), dark skin had no
+  highlights and beards read as solid patches. The stadium stood on a grey plane under a plain gradient
+  sky, with gaps at the corners and bare concrete outer walls. The title logo showed as a blank green
+  box (a later `background` shorthand reset `background-clip: text`). The sidebar read "Division 3 ·
+  Div 4". Two players with the same surname looked identical on team sheets. Contract decisions showed
+  "(37)", which read as an age.
+* **Change:**
+  * `tools/character-pipeline/blender/`: Blender (Cycles) bakes near and wide ambient occlusion of the
+    athlete's skin in its UV layout; `public/models/athletes/skin-detail.webp` (54 KB) and
+    `index.json` `detail` (null for the match level of detail).
+  * `public/match3d.js`: `athleteDetailTexture`; `athleteSkinMaterial` darkens creases and the broad
+    shading on the head, takes them out of the reflected light, varies the shine per pore, and is a
+    little less rough (cache key `athlete-skin4`); `athleteBeardMaterial` breaks beards into strands.
+  * `public/match3d.js`: `skyTexture` (clouds by weather, the sun's glow, stars), `landTexture`,
+    `skylineTexture`, `facadeTexture`, `roofTexture`; corner blocks in `buildStands`; clear-day fog
+    pushed back.
+  * `src/index.js`: `_scoutReport` (next opponent: both elevens' strength as your scouts rate them,
+    shape, approach, form, players to watch) on `nextFixture.scout`; `_careerLevel` on `career`.
+    Both are read-only views of the world.
+  * `public/index.html`: `careerCard`, `scoutCard` (with a one-tap "Play <approach>"),
+    `matchAnalysis` in the full-time report, a level-up notice, `tierName`, `sheetNames`,
+    `sharedSurname`; the title logo fix.
+  * `public/portraits.js`: `VERSION` `p3`; `public/sw.js`: `gaffer-shell-v40`.
+* **Tests:** `npm test` (the portrait key test now expects `p3-`). Screenshots of the athlete lab, the
+  stadium by weather, the dashboard, the title page and the full-time report checked in headless Chrome.

@@ -45,6 +45,18 @@ through `.github/workflows/pages.yml`).*
 
 ## Completed in this release
 See `docs/INTEGRATION_CHANGELOG.md`. In short:
+* **Realism and engagement upgrade (2026-12-17):**
+  * faces: a skin depth map baked in Blender from the athlete base (`tools/character-pipeline/blender/`,
+    `public/models/athletes/skin-detail.webp`, full athletes only), pore-level shine, glossier dark
+    skin, finer beards; portrait `VERSION` is `p3`;
+  * stadium: a cloud sky with the sun's glow (stars at night, grey decks in rain and snow), parkland,
+    streets and a town skyline round the ground, clad outer walls, closed corners, ribbed roofs;
+  * dashboard: the manager's level (experience from the permanent record, `_careerLevel`) and the
+    assistant's scouting report on the next opponent with a suggested approach (`_scoutReport`, read
+    only); the full-time report adds the assistant's analysis;
+  * fixes: the title logo's gradient text, "4th tier" in place of "Div 4", initials where two players
+    share a surname, and the contract decision's age and rating spelled out.
+  No save or simulation fields changed. The UI shell cache is now `gaffer-shell-v40`.
 * **Matchday interface refresh (2026-11-30):** the dashboard leads with the next fixture, uses generated
   club marks and recent form, and keeps the table, decisions, inbox and XI visible below. The green
   matchday theme and touch-sized controls carry through navigation and the broadcast match HUD. No save
@@ -139,7 +151,7 @@ cd tools/character-pipeline && node build-bodies.mjs [--export]   # the earlier 
   * half-start timing;
   * screenshots of every hub on desktop and phone.
 * **Deploy:** push `main`; the Pages workflow builds, lints and uploads `public/`. Bump `CACHE` in
-  `public/sw.js` when shipped files change (now `gaffer-shell-v34`).
+  `public/sw.js` when shipped files change (now `gaffer-shell-v40`).
 * **Audio builds** (Python 3.12 with kokoro-onnx, soundfile and numpy, in a venv outside git):
   `tools/commentary/README.md` and `tools/stadium-audio/README.md`.
 

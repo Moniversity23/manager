@@ -108,14 +108,64 @@ function netTexture() {
   return t;
 }
 
-function skyTexture(night) {
-  const c = document.createElement('canvas'); c.width = 8; c.height = 256;
+// The sky dome: its colour from the zenith down to a hazy horizon, with clouds (tufts of fair-weather
+// cumulus on a clear day, a low grey deck in rain or snow, long streaks in the wind), the sun's
+// glow where the sun is, and stars on a clear night. Drawn once per match (a few milliseconds).
+function skyTexture(night, weather = 'clear', sunDir = null, seed = 1) {
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256);
-  if (night) { gr.addColorStop(0, '#02040a'); gr.addColorStop(0.38, '#08142b'); gr.addColorStop(0.5, '#1a2c4a'); gr.addColorStop(1, '#1a2c4a'); }
-  else { gr.addColorStop(0, '#1f5fc4'); gr.addColorStop(0.38, '#4f95e6'); gr.addColorStop(0.5, '#bfe0fb'); gr.addColorStop(1, '#bfe0fb'); }
-  g.fillStyle = gr; g.fillRect(0, 0, 8, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const rain = weather === 'rain', snow = weather === 'snow', wind = weather === 'wind', grey = rain || snow;
+  const gr = g.createLinearGradient(0, 0, 0, H / 2);
+  if (night) { gr.addColorStop(0, '#02040a'); gr.addColorStop(0.7, '#0a1730'); gr.addColorStop(1, grey ? '#2a3546' : '#1a2c4a'); }
+  else if (rain) { gr.addColorStop(0, '#5d6874'); gr.addColorStop(0.7, '#86929e'); gr.addColorStop(1, '#9aa7b4'); }
+  else if (snow) { gr.addColorStop(0, '#9aa4b0'); gr.addColorStop(0.7, '#c4ccd6'); gr.addColorStop(1, '#d9e0e8'); }
+  else { gr.addColorStop(0, '#1d58bd'); gr.addColorStop(0.55, '#4a8fe2'); gr.addColorStop(0.86, '#93c4f3'); gr.addColorStop(1, '#bfe0fb'); }
+  g.fillStyle = gr; g.fillRect(0, 0, W, H / 2);
+  g.fillStyle = night ? (grey ? '#2a3546' : '#1a2c4a') : rain ? '#9aa7b4' : snow ? '#d9e0e8' : '#bfe0fb'; g.fillRect(0, H / 2, W, H / 2);
+  // Value noise, tiled around the dome (its x wraps), summed over octaves.
+  let sd = (seed * 9301 + 49297) % 233280 || 1;
+  const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const N = 128, lat = new Float32Array(N * 64); for (let i = 0; i < lat.length; i++) lat[i] = rnd();
+  const sm = t => t * t * (3 - 2 * t);
+  const noise = (x, y, P = 64) => {                    // (x wraps every P cells: P × the octave's scale = one turn of the dome)
+    const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi), x0 = ((xi % P) + P) % P, x1 = (x0 + 1) % P;
+    const a = lat[((yi & 63) * N) + x0], b = lat[((yi & 63) * N) + x1], c2 = lat[(((yi + 1) & 63) * N) + x0], d = lat[(((yi + 1) & 63) * N) + x1];
+    return a + (b - a) * xf + (c2 - a) * yf + (a - b - c2 + d) * xf * yf;
+  };
+  const img = g.getImageData(0, 0, W, H / 2), px = img.data;
+  const cells = wind ? 8 : 16, sy = 16 / H * (wind ? 3.2 : 1.6);              // lattice cells once round the dome (first octave)
+  const cover = grey ? 0.25 : wind ? 0.5 : 0.56, soft = grey ? 0.5 : 0.16;
+  const sun = !night && !grey && sunDir ? sunDir : null;
+  const cloudLit = night ? [52, 62, 84] : grey ? [176, 182, 190] : [255, 255, 255], cloudDark = night ? [16, 22, 36] : grey ? [96, 104, 114] : [178, 192, 212];
+  for (let y = 0; y < H / 2; y++) {
+    const el = 1 - y / (H / 2);                          // 1 at the zenith, 0 at the horizon
+    const persp = 1 + (1 - el) * 2.2;                   // clouds bunch up towards the horizon
+    for (let x = 0; x < W; x++) {
+      const u = x / W * cells, v = y * sy * persp;
+      let n = 0, amp = 0.5, f = 1;
+      for (let o = 0; o < 4; o++) { n += amp * noise(u * f + o * 5, v * f + o * 9.1, cells * f); amp *= 0.5; f *= 2; }
+      let dens = Math.max(0, Math.min(1, (n - cover) / soft));
+      dens *= Math.min(1, el * 6) * (grey ? 1 : 0.92);     // thinning into the haze at the horizon
+      const i = (y * W + x) * 4;
+      // Lit tops, darker bases: the noise a little higher up decides how much cloud lies above.
+      const above = noise(u + 3, (v - 0.35) + 1.7, cells), shade = Math.max(0, Math.min(1, 0.55 + (n - above) * 1.4));
+      const cr = cloudDark[0] + (cloudLit[0] - cloudDark[0]) * shade, cg = cloudDark[1] + (cloudLit[1] - cloudDark[1]) * shade, cb = cloudDark[2] + (cloudLit[2] - cloudDark[2]) * shade;
+      px[i] += (cr - px[i]) * dens; px[i + 1] += (cg - px[i + 1]) * dens; px[i + 2] += (cb - px[i + 2]) * dens;
+      if (night && !grey && dens < 0.2 && rnd() > 0.9985) { const b2 = 150 + rnd() * 105; px[i] = px[i + 1] = px[i + 2] = b2; }   // stars
+    }
+  }
+  g.putImageData(img, 0, 0);
+  if (sun) {
+    // The sun's glow (the disc itself is off camera above the stands).
+    const phi = Math.atan2(sun.z, -sun.x), sx2 = ((phi / (Math.PI * 2)) % 1 + 1) % 1 * W;
+    const elv = Math.atan2(sun.y, Math.hypot(sun.x, sun.z)), sy2 = (0.5 - elv / Math.PI) * H;
+    for (const ox of [-W, 0, W]) {
+      const rg = g.createRadialGradient(sx2 + ox, sy2, 2, sx2 + ox, sy2, 170);
+      rg.addColorStop(0, 'rgba(255,250,232,0.95)'); rg.addColorStop(0.08, 'rgba(255,244,214,0.6)'); rg.addColorStop(1, 'rgba(255,236,200,0)');
+      g.fillStyle = rg; g.fillRect(sx2 + ox - 170, sy2 - 170, 340, 340);
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
   return t;
 }
 
@@ -209,6 +259,78 @@ function fanGeometry() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
   return geo;
 }
+// The stand's outer wall: vertical cladding panels with a glazed band and a club-coloured stripe,
+// one tile per 12 m (u), the whole height in v.
+function facadeTexture(hue) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#7a8594'; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 16) { g.fillStyle = x % 32 ? '#808b9a' : '#737e8d'; g.fillRect(x, 0, 15, 256); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 15, 0, 1, 256); }
+  g.fillStyle = `hsl(${hue},55%,34%)`; g.fillRect(0, 14, 256, 18);             // the club's stripe under the roofline
+  g.fillStyle = '#26303d'; g.fillRect(0, 60, 256, 36);                           // the glazed concourse band
+  for (let x = 0; x < 256; x += 32) { g.fillStyle = 'rgba(150,190,230,.35)'; g.fillRect(x + 3, 63, 26, 30); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 4, 64, 10, 28); }
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 230, 256, 26);                 // grime at the foot
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+// What lies beyond the ground: a ring of trees and a town's rooftops and towers, in silhouette,
+// fading into the haze (the fog does the rest).
+function skylineTexture(night, seed = 1) {
+  const W = 2048, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let sd = seed % 2147483646 + 1; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const far = night ? '#1d2a40' : '#8ea3b8', mid = night ? '#141d2c' : '#6d7f8e', tree = night ? '#0d1410' : '#3f5a3c';
+  // Distant towers.
+  for (let x = 0; x < W;) { const w = 18 + r() * 50, h = 40 + r() * (r() > 0.85 ? 150 : 70); g.fillStyle = far; g.fillRect(x, H - h, w, h);
+    if (night) for (let wy = H - h + 6; wy < H - 30; wy += 9) for (let wx = x + 4; wx < x + w - 4; wx += 7) if (r() > 0.72) { g.fillStyle = 'rgba(255,214,140,.55)'; g.fillRect(wx, wy, 3, 4); }
+    x += w + r() * 30; }
+  // Nearer roofs.
+  for (let x = 0; x < W;) { const w = 30 + r() * 70, h = 26 + r() * 40; g.fillStyle = mid; g.fillRect(x, H - h, w, h);
+    g.beginPath(); g.moveTo(x - 4, H - h); g.lineTo(x + w / 2, H - h - 10 - r() * 10); g.lineTo(x + w + 4, H - h); g.fill(); x += w + r() * 12; }
+  // A line of trees in front.
+  g.fillStyle = tree;
+  for (let x = -20; x < W + 20; x += 9 + r() * 10) { const rr = 10 + r() * 14; g.beginPath(); g.arc(x, H - 14 - r() * 10, rr, 0, Math.PI * 2); g.fill(); }
+  g.fillRect(0, H - 18, W, 18);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+// The land round the ground, seen from the cameras up in the stands: rough grass with clumps of
+// trees, streets and rooftops further out, car parks by the ground. 1 px = 1.2 m.
+function landTexture(night, snow, seed = 1) {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  let sd = seed % 2147483646 + 1; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const tone = (d, l) => snow ? `hsl(210,8%,${Math.min(96, 80 + l)}%)` : night ? `hsl(${d},18%,${Math.max(4, l * 0.22)}%)` : `hsl(${d},28%,${l}%)`;
+  g.fillStyle = tone(95, 34); g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 900; i++) { g.fillStyle = tone(80 + r() * 30, 28 + r() * 12); g.globalAlpha = 0.35; g.beginPath(); g.arc(r() * S, r() * S, 8 + r() * 40, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+  const mid = S / 2, keep = (x, y) => Math.abs(x - mid) < 120 && Math.abs(y - mid) < 110;      // the ground itself
+  // Streets in a loose grid, with blocks of houses between them beyond the park.
+  g.strokeStyle = snow ? '#c9cfd6' : night ? '#202326' : '#8f8f8a'; g.lineWidth = 5;
+  for (let k = 0; k < 9; k++) { const y = 40 + k * 118 + r() * 30; g.beginPath(); g.moveTo(0, y); g.lineTo(S, y + (r() - 0.5) * 60); g.stroke(); const x = 40 + k * 118 + r() * 30; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + (r() - 0.5) * 60, S); g.stroke(); }
+  for (let i = 0; i < 1400; i++) {
+    const x = r() * S, y = r() * S, d = Math.hypot(x - mid, y - mid); if (d < 230 || keep(x, y)) continue;
+    const w = 6 + r() * 12, h = 6 + r() * 10, roof = [night ? '#2a2420' : '#9b5a43', night ? '#26292e' : '#6d7380', night ? '#2e2b27' : '#b7a58c'][(r() * 3) | 0];
+    g.fillStyle = snow ? '#eef1f4' : roof; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + w, y + 2, 2, h);
+  }
+  // Car parks by the ground.
+  for (const [x, y] of [[mid - 200, mid - 150], [mid + 140, mid + 120]]) { g.fillStyle = snow ? '#dfe3e8' : night ? '#1a1c1f' : '#77797a'; g.fillRect(x, y, 70, 46); for (let k = 0; k < 40; k++) { g.fillStyle = `hsl(${r() * 360},40%,${night ? 12 : 30 + r() * 40}%)`; g.fillRect(x + 4 + (k % 10) * 6.6, y + 4 + ((k / 10) | 0) * 11, 4, 7); } }
+  // Tree clumps.
+  for (let i = 0; i < 260; i++) {
+    const cx = r() * S, cy = r() * S; if (keep(cx, cy)) continue;
+    for (let j = 0; j < 6; j++) { g.fillStyle = snow ? `hsl(150,10%,${60 + r() * 20}%)` : tone(110 + r() * 20, 18 + r() * 10); g.beginPath(); g.arc(cx + (r() - 0.5) * 22, cy + (r() - 0.5) * 22, 3 + r() * 6, 0, Math.PI * 2); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+// Roof sheeting: ribs running front to back.
+function roofTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 8;
+  const g = c.getContext('2d');
+  for (let x = 0; x < 64; x++) { const k = 0.82 + 0.18 * Math.cos(x / 64 * Math.PI * 8); g.fillStyle = `rgb(${255 * k | 0},${255 * k | 0},${255 * k | 0})`; g.fillRect(x, 0, 1, 8); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
 // Plastic seats for the stands' rows: one seat per tile (the geometry's u runs in seats).
 function seatTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -234,8 +356,10 @@ function buildStands(scene, homeHue, awayHue, low, ground, pbr = false) {
   const seatCol = new THREE.Color().setHSL(homeHue / 360, 0.5, pbr ? 0.34 : 0.27);
   const seatMat = pbr ? M({ color: seatCol, map: seatTexture(), roughness: 0.5 }) : M({ color: seatCol });   // rows of seats in the club's colour
   const wall = M({ color: new THREE.Color().setHSL(homeHue / 360, 0.6, 0.32) });
-  const roofMat = pbr ? M({ color: design.roof, roughness: 0.55, metalness: 0.25 }) : M({ color: design.roof });
+  const roofTex = roofTexture(); roofTex.repeat.set(30, 1);
+  const roofMat = pbr ? M({ color: design.roof, map: roofTex, roughness: 0.55, metalness: 0.25 }) : M({ color: design.roof, map: roofTex });
   const fasciaMat = M({ color: 0x1b2230 });
+  const facadeTex = facadeTexture(homeHue), facadeFor = w => { const t = facadeTex.clone(); t.repeat.set(Math.max(1, Math.round(w / 12)), 1); t.needsUpdate = true; return M({ color: 0xffffff, map: t }); };
   const tiersFor = (end) => design.size === 'small' ? (end ? 3 : 5) : design.size === 'mid' ? (end ? 6 : 8) : 9;
   const stands = [
     { cx: 0, cz: -(PZ / 2 + 9), w: PX + 10, rot: 0 }, { cx: 0, cz: PZ / 2 + 9, w: PX + 10, rot: Math.PI },
@@ -260,7 +384,7 @@ function buildStands(scene, homeHue, awayHue, low, ground, pbr = false) {
       }
     }
     const top = 0.6 + tiers * 1.2;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(st.w, top + 2.6, 0.5), concrete); back.position.set(0, (top + 2.6) / 2, 7 - tiers * 2 - 1.2); grp.add(back);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(st.w, top + 2.6, 0.5), [concrete, concrete, concrete, concrete, concrete, facadeFor(st.w)]); back.position.set(0, (top + 2.6) / 2, 7 - tiers * 2 - 1.2); grp.add(back);   // (its outer face, -z, is the facade)
     // A big ground has an upper tier above the side stands.
     if (design.size === 'big' && !end) {
       const upGeo = rowGeometry(st.w, 1.3 / rows, 2 / rows, 0.62);
@@ -281,6 +405,20 @@ function buildStands(scene, homeHue, awayHue, low, ground, pbr = false) {
     if ((st.cz <= 0 || st.rot !== Math.PI) && !(design.size === 'small' && end)) {
       const roof = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.4, 17), roofMat); roof.position.set(0, roofY, -2 - (design.size === 'big' && !end ? 6 : 0)); roof.rotation.x = 0.06; grp.add(roof);
       const fascia = new THREE.Mesh(new THREE.BoxGeometry(st.w, 1.2, 0.3), fasciaMat); fascia.position.set(0, -0.35, 8.45); roof.add(fascia);
+    }
+  }
+  // The corners between the stands: closed in, clad like the stands' outer walls, so the ground
+  // reads as one bowl rather than four stands with gaps.
+  {
+    const ts = tiersFor(false), te = tiersFor(true);
+    const sideBack = PZ / 2 + 9 - 7 + ts * 2 + 1.45, endBack = PX / 2 + 9 - 7 + te * 2 + 1.45;
+    const x0 = PX / 2 + 5, z0 = PZ / 2 - 0.5, w = endBack - x0, d = sideBack - z0, h = 0.6 + Math.min(ts, te) * 1.2 + 2.6;
+    if (w > 0.5 && d > 0.5) {
+      const clad = facadeFor(Math.max(w, d));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const blk = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [clad, clad, concrete, concrete, clad, clad]);
+        blk.position.set(sx * (x0 + w / 2), h / 2, sz * (z0 + d / 2)); scene.add(blk);
+      }
     }
   }
   // Fill to the expected attendance (the same seats stay empty for the whole match).
@@ -1341,6 +1479,18 @@ function athleteSkinTexture(A, group) {
     .catch(err => { ATH_SKINS.delete(key); console.warn('Skin unavailable:', group, err && err.message); return null; }));
   return ATH_SKINS.get(key);
 }
+// The depth of his skin: occlusion baked in Blender from the base mesh (tools/character-pipeline/blender):
+// red the fine creases (eyelids, nostrils, lips, ears), green the broad shading (eye sockets, under
+// the jaw). The full figures only (close-ups and portraits); the match figures are too small to show it.
+const ATH_DETAIL = new Map();
+let ATH_BLANK = null;
+function athleteBlank() { if (!ATH_BLANK) { ATH_BLANK = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); ATH_BLANK.needsUpdate = true; } return ATH_BLANK; }
+function athleteDetailTexture(A) {
+  const e = A.index.detail; if (!e) return Promise.resolve(null);
+  if (!ATH_DETAIL.has(A.lod)) ATH_DETAIL.set(A.lod, new THREE.TextureLoader().loadAsync(ATH_URL + e.file).then(t => { t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; A.detailTex = t; return t; })
+    .catch(err => { ATH_DETAIL.delete(A.lod); console.warn('Skin detail unavailable:', err && err.message); return null; }));
+  return ATH_DETAIL.get(A.lod);
+}
 function athleteSkinTint(A, skinIndex, group) {
   const want = new THREE.Color(ATH_SKIN[skinIndex] || ATH_SKIN[2]), have = new THREE.Color((group && A.skins[group] && A.skinTex[group] && A.skins[group].avg) || A.skin);
   const r = (a, b) => Math.max(0.12, Math.min(3, a / Math.max(0.005, b)));
@@ -1352,10 +1502,10 @@ function athleteSkinTint(A, skinIndex, group) {
 // colour where his hairstyle covers it (a fade's gradient down the sides, the grain of cropped hair,
 // the ripples of 360 waves), and long sleeves or gloves on cold days. `extra` (all optional):
 // { head, headR, scalpCol, scalp: { amt, lo, hi, waves }, arms: [L0, L1, R0, R1], sleeve, glove }.
-function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
+function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null, detail = null) {
   const mat = src.clone();
   if (map) mat.map = map;
-  mat.color.copy(tint); mat.roughness = 0.62; mat.metalness = 0;
+  mat.color.copy(tint); mat.roughness = 0.52; mat.metalness = 0;
   const eye = { value: eyeCell * 0.25 };
   mat.userData.eye = eye;
   const x = extra || {}, sc = x.scalp || null, v3 = a => (a ? new THREE.Vector3().copy(a) : new THREE.Vector3());
@@ -1365,6 +1515,7 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
     uArmL0: { value: v3(x.arms && x.arms[0]) }, uArmL1: { value: v3(x.arms && x.arms[1]) }, uArmR0: { value: v3(x.arms && x.arms[2]) }, uArmR1: { value: v3(x.arms && x.arms[3]) },
     uSleeve: { value: x.sleeve ? new THREE.Vector4(...new THREE.Color(x.sleeve).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) },   // (w = 0: none; a bare Vector4 has w = 1)
     uGlove: { value: x.glove ? new THREE.Vector4(...new THREE.Color(x.glove).toArray(), 1) : new THREE.Vector4(0, 0, 0, 0) },
+    uDetail: { value: detail || athleteBlank() }, uDetailAmt: { value: detail ? 1 : 0 },
   };
   mat.userData.skinU = U;
   mat.onBeforeCompile = sh => {
@@ -1376,6 +1527,7 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
         uniform float uEyeCell; varying vec3 vAthPos;
         uniform vec3 uHead; uniform float uHeadR; uniform vec3 uScalpCol; uniform vec4 uScalp;
         uniform vec3 uArmL0, uArmL1, uArmR0, uArmR1; uniform vec4 uSleeve, uGlove;
+        uniform sampler2D uDetail; uniform float uDetailAmt; float athCav = 1.0, athBroad = 1.0;
         float athSeg(vec3 p, vec3 a, vec3 b, out float t) { vec3 ab = b - a; t = clamp(dot(p - a, ab) / max(1e-6, dot(ab, ab)), 0.0, 1.0); return length(p - (a + ab * t)); }`)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
         vec2 athUv = vMapUv; bool athEye = athUv.y > 0.8;
@@ -1383,6 +1535,14 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
         vec4 sampledDiffuseColor = texture2D( map, athUv );
         diffuseColor *= sampledDiffuseColor;
         if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;
+        else if (uDetailAmt > 0.0) {
+          vec3 dt = mix(vec3(1.0), texture2D(uDetail, vMapUv).rgb, smoothstep(1.4, 1.48, vAthPos.y));   // the head only (the collar meets the neck below)
+          athCav = mix(1.0, smoothstep(0.2, 1.0, dt.r), 0.85 * uDetailAmt);              // the fine creases
+          athBroad = mix(1.0, dt.g, 0.65 * uDetailAmt);                                    // the broad shading
+          diffuseColor.rgb *= athCav * mix(1.0, athBroad, 0.5);
+          // A little warmth where the light reaches deep (lips, the folds of the eyes, ears).
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.06, 0.97, 0.95), (1.0 - athCav) * uDetailAmt);
+        }
       #endif
       if (uScalp.x > 0.0) {
         vec3 q = (vAthPos - uHead) / uHeadR;
@@ -1407,9 +1567,19 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null) {
           if (min(hL, hR) < 0.075 && (hL < hR ? gL : gR) > 0.02) diffuseColor.rgb = uGlove.rgb;
         }
       }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n#ifdef USE_MAP\nif (vMapUv.y > 0.8) roughnessFactor = 0.1;\n#endif');
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        #ifdef USE_MAP
+        if (vMapUv.y > 0.8) roughnessFactor = 0.1;
+        else {
+          // Pores: a faint, fine variation of the shine (bind-pose position, so it moves with him); the
+          // creases are less shiny than the cheeks, nose and brow, which catch the light.
+          float pore = fract(sin(dot(floor(vAthPos * 900.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          roughnessFactor = clamp(roughnessFactor + (pore - 0.5) * 0.12 + (1.0 - athCav) * 0.35, 0.3, 0.95);
+        }
+        #endif`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= athBroad; reflectedLight.indirectSpecular *= athCav * athBroad;');
   };
-  mat.customProgramCacheKey = () => 'athlete-skin3';
+  mat.customProgramCacheKey = () => 'athlete-skin4';
   return mat;
 }
 // Image-based light: what the players' skin, hair and kit reflect besides the direct lights. A
@@ -1445,11 +1615,22 @@ function athleteBeardMaterial(src, col, stubble) {
   const key = `beard:${col.getHexString()}:${stubble ? 1 : 0}`;
   return athleteFlat(key, () => {
     const m = src.clone(), c = col.clone(), hsl = {}; c.getHSL(hsl);
-    if (hsl.l < 0.12) c.lerp(new THREE.Color('#3b2f27'), 0.45);
-    m.color.copy(c); m.depthWrite = false; m.roughness = 0.82; m.envMapIntensity = 0.7;
-    const k = stubble ? 1 : 1.2;
-    m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.a = min(1.0, diffuseColor.a * ${k.toFixed(2)});`); };
-    m.customProgramCacheKey = () => 'athlete-beard-' + k;
+    if (hsl.l < 0.12) c.lerp(new THREE.Color('#2a1f19'), 0.3);           // black hair: a near-black beard, never grey
+    m.color.copy(c); m.depthWrite = false; m.roughness = 0.78; m.envMapIntensity = 0.6;
+    // Hair, not paint: each fine cell of the beard a little thicker or thinner, lighter or darker, and
+    // stubble thin enough for the skin to show through.
+    const k = stubble ? 0.85 : 1.25;
+    m.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        #ifdef USE_MAP
+        float bh = fract(sin(dot(floor(vMapUv * 900.0), vec2(12.9898, 78.233))) * 43758.5453);
+        diffuseColor.rgb *= 0.78 + 0.4 * bh;
+        diffuseColor.a = min(1.0, diffuseColor.a * ${k.toFixed(2)} * (0.55 + 0.6 * bh));
+        #else
+        diffuseColor.a = min(1.0, diffuseColor.a * ${k.toFixed(2)});
+        #endif`);
+    };
+    m.customProgramCacheKey = () => 'athlete-beard2-' + k;
     return m;
   });
 }
@@ -1593,7 +1774,8 @@ function makeAthlete(F, A, hairSet, geo, m) {
     o.frustumCulled = false; o.castShadow = true;
     if (part === 'skin') {
       skinMesh = o; skinPos = baked ? baked.pos : null;
-      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell, skinExtra);
+      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell, skinExtra, A.detailTex || null);
+      if (!A.detailTex && A.index.detail) { const mat = o.material; athleteDetailTexture(A).then(t => { if (t) { mat.userData.skinU.uDetail.value = t; mat.userData.skinU.uDetailAmt.value = 1; } }); }
       // His own skin, as soon as it has loaded (the base's own skin is used until then).
       if (!A.skinTex[group] && A.skins[group]) { const mat = o.material; athleteSkinTexture(A, group).then(t => { if (!t) return; mat.map = t; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, group)); }); }
     }
@@ -1692,7 +1874,7 @@ export async function loadAthleteSet(looks = [], timeoutMs = 15000, lod = 'full'
       const A = await athleteBase(lod);
       const styles = [...new Set(looks.map(lk => athleteRecipe(lk).hair).filter(Boolean))];
       const groups = [...new Set((looks.length ? looks : [null]).map(athleteSkinGroup))];
-      const [got] = await Promise.all([Promise.allSettled(styles.map(s => athleteHair(A, s))), Promise.allSettled(groups.map(g => athleteSkinTexture(A, g)))]);
+      const [got] = await Promise.all([Promise.allSettled(styles.map(s => athleteHair(A, s))), Promise.allSettled(groups.map(g => athleteSkinTexture(A, g))), athleteDetailTexture(A)]);
       const hair = {}; for (const r of got) if (r.status === 'fulfilled') hair[r.value.style] = r.value;
       return { A, hair };
     })();
@@ -2121,13 +2303,13 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   const rain = weather === 'rain', snow = weather === 'snow', windy = weather === 'wind';
   const fogCol = night ? (snow ? 0x2a3546 : 0x16243b) : rain ? 0x9aa7b4 : snow ? 0xd9e0e8 : 0xbfe0fb;
   scene.background = new THREE.Color(fogCol);
-  scene.fog = new THREE.Fog(fogCol, rain || snow ? 140 : 220, rain || snow ? 420 : 560);
+  scene.fog = new THREE.Fog(fogCol, rain || snow ? 140 : night ? 220 : 300, rain || snow ? 420 : night ? 560 : 820);
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.5, 900);
   camera.position.set(0, 17, 40);
   // Post-processing: the broadcast grade, and bloom on the high tier (see makePost).
   let post = null;
   if (fx !== 'none') { try { post = await makePost(renderer, scene, camera, { night, bloom: fx === 'full', pixelRatio }); } catch (e) { console.warn('Post-processing unavailable, drawing directly:', e && e.message); } }
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 16, 12), new THREE.MeshBasicMaterial({ map: skyTexture(night), side: THREE.BackSide, fog: false, depthWrite: false }));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.MeshBasicMaterial({ map: skyTexture(night, weather, pbr ? new THREE.Vector3(-58, 62, 42) : new THREE.Vector3(-45, 85, 40), (homeHue * 31 + awayHue) | 0), side: THREE.BackSide, fog: false, depthWrite: false }));
   scene.add(sky);
 
   // Daylight: an afternoon sun from the left of the TV camera, low enough for long shadows. The
@@ -2148,8 +2330,16 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
   else pitchMat = new THREE.MeshLambertMaterial({ map: pitchTexture() });
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(PX, PZ), pitchMat);
   pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; scene.add(pitch);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(PX + 400, PZ + 400), pbr ? new THREE.MeshStandardMaterial({ color: 0x6f7c88, roughness: 0.95 }) : new THREE.MeshLambertMaterial({ color: 0x6f7c88 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(PX + 110, PZ + 110), pbr ? new THREE.MeshStandardMaterial({ color: 0x7c807e, roughness: 0.95 }) : new THREE.MeshLambertMaterial({ color: 0x7c807e }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; scene.add(ground);
+  // Beyond the ground: parkland, then the town's skyline all round, hazed by the fog.
+  {
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(1230, 1230), pbr ? new THREE.MeshStandardMaterial({ map: landTexture(night, snow, (homeHue * 17 + 3) | 0), roughness: 1 }) : new THREE.MeshLambertMaterial({ map: landTexture(night, snow, (homeHue * 17 + 3) | 0) }));
+    land.rotation.x = -Math.PI / 2; land.position.y = -0.06; scene.add(land);
+    const ringTex = skylineTexture(night, (homeHue * 131 + awayHue * 7) | 0); ringTex.repeat.set(2, 1);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(330, 330, 70, 64, 1, true), new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, alphaTest: 0.02, side: THREE.BackSide, depthWrite: false }));
+    ring.position.y = 34; ring.renderOrder = -1; scene.add(ring);
+  }
   const nets = { '-1': buildGoal(scene, -1), '1': buildGoal(scene, 1) };
   const { crowds, flashSpots, crowdU } = buildStands(scene, homeHue, awayHue, low, venue, pbr);
   let waveT = -1, lastWave = 0;

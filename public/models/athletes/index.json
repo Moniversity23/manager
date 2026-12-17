@@ -133,7 +133,8 @@
      "bytes": 56600,
      "triangles": 912
     }
-   }
+   },
+   "detail": null
   }
  },
  "note": "The Gaffer athletes: one base with face, heritage, build and age targets, beard and glove shells, and one file per hairstyle (Ara 3D Gen and MakeHuman, CC0; built by tools/character-pipeline/athletes)",
@@ -327,5 +328,9 @@
   "stubble",
   "full",
   "mustache"
- ]
+ ],
+ "detail": {
+  "file": "skin-detail.webp",
+  "bytes": 53866
+ }
 }

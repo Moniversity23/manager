@@ -1627,7 +1627,7 @@ class GameWorld {
     const key = new Set(c.squad.filter(p => !p.retired).sort((a, b) => b.currentAbility - a.currentAbility).slice(0, 16).map(p => p.id));
     for (const p of CON.finalYearPlayers(c).filter(x => key.has(x.id)).slice(0, 4)) {
       const d = NEG.demands(this, p, 'renew', c);
-      out.push({ type: 'contract', playerId: p.id, text: `${p.name} (${p.currentAbility}) is in his final year`, wage: d.wage, cost: d.bonus + d.agentFee, blocked: (p.talksBlockedUntil || 0) > this._absWeek() });
+      out.push({ type: 'contract', playerId: p.id, text: `${p.name} (age ${p.age}, rated ${p.currentAbility}) is in his final year`, wage: d.wage, cost: d.bonus + d.agentFee, blocked: (p.talksBlockedUntil || 0) > this._absWeek() });
     }
     for (const p of c.squad.filter(x => !x.retired && (x.wantsOut || x.morale < 38)).sort((a, b) => a.morale - b.morale).slice(0, 3)) {
       out.push({ type: 'unhappy', playerId: p.id, text: `${p.name} is ${p.wantsOut ? 'asking to leave' : 'unhappy'}${p.unhappy ? ` (${p.unhappy[0]})` : ''}`, wantsOut: !!p.wantsOut, talked: p.talkWeek === `${this.season}-${this.currentWeek}` });
@@ -2420,6 +2420,39 @@ class GameWorld {
     };
   }
 
+  // The assistant's report on the next opponent (read-only, from what your scouts know): the
+  // strength of both first elevens (their players as your scouts rate them), their usual shape and
+  // approach, their recent form and goals, and who of theirs to watch.
+  _scoutReport(me, opp) {
+    if (!opp) return null;
+    const avail = cl => cl.squad.filter(p => !p.retired && !(p.isInjured && p.isInjured()));
+    const rate = (cl, p) => (cl.id === me.id ? p.currentAbility : SCOUT.estimate(this, p, me));
+    const xi = cl => { const xs = avail(cl).map(p => rate(cl, p)).sort((a, b) => b - a).slice(0, 11); return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0; };
+    const lg = this.leagueOf(opp.id);
+    const res = lg ? lg.results.filter(r => r.h === opp.id || r.a === opp.id).slice(-5) : [];
+    const form = res.map(r => { const h = r.h === opp.id, gf = h ? r.hg : r.ag, ga = h ? r.ag : r.hg; return gf > ga ? 'W' : gf < ga ? 'L' : 'D'; });
+    const gf = res.reduce((a, r) => a + (r.h === opp.id ? r.hg : r.ag), 0), ga = res.reduce((a, r) => a + (r.h === opp.id ? r.ag : r.hg), 0);
+    const top = avail(opp).map(p => ({ id: p.id, name: p.name, position: p.position, ovr: rate(opp, p), goals: (p.seasonStats && p.seasonStats.goals) || 0 }))
+      .sort((a, b) => b.goals - a.goals || b.ovr - a.ovr).slice(0, 2);
+    const row = lg ? lg.sorted().findIndex(r => r.clubId === opp.id) : -1;
+    return { club: opp.name, tactic: opp.tactic || null, formation: opp.formation || null, oppXI: xi(opp), myXI: xi(me), form, played: res.length, gf, ga,
+      position: row >= 0 && lg.id === (this.league() || {}).id ? row + 1 : null, league: lg ? lg.name : null, danger: top };
+  }
+  // The manager's level: experience from every match you have managed (a win 30, a draw 12, every
+  // match 4), every honour (500), promotion (400) and season completed (150), read from the
+  // permanent record. Each level needs a little more than the one before.
+  _careerLevel() {
+    const a = H.ensure(this);
+    let p = 0, w = 0, d = 0, l = 0, hon = 0, pro = 0;
+    for (const st of a.stints) { p += st.p || 0; w += st.w || 0; d += st.d || 0; l += st.l || 0; hon += (st.honours || []).length; pro += st.promotions || 0; }
+    const seasons = Object.keys(a.seasons || {}).length;
+    const xp = w * 30 + d * 12 + p * 4 + hon * 500 + pro * 400 + seasons * 150;
+    const need = n => Math.round(120 * Math.pow(n - 1, 1.6));        // experience at which level n starts
+    let level = 1; while (level < 99 && xp >= need(level + 1)) level++;
+    const titles = [[1, 'Rookie manager'], [4, 'Touchline regular'], [8, 'Tactician'], [13, 'Respected manager'], [19, 'Elite coach'], [26, 'Master manager'], [35, 'Legend of the game']];
+    const title = titles.filter(t => level >= t[0]).pop()[1];
+    return { xp, level, title, from: need(level), to: need(level + 1), p, w, d, l, honours: hon, promotions: pro };
+  }
   snapshot() {
     const c = this.club();
     const lg = this.league();
@@ -2474,6 +2507,7 @@ class GameWorld {
     if (mineNext.length) {
       const f = mineNext[0];
       nextFixture = { home: this.clubById(f.h).name, away: this.clubById(f.a).name, venue: f.neutral ? 'N' : f.h === c.id ? 'H' : 'A', opponent: this.clubById(f.h === c.id ? f.a : f.h).name, comp: this._fixtureMeta(f).compName, count: mineNext.length };
+      nextFixture.scout = this._scoutReport(c, this.clubById(f.h === c.id ? f.a : f.h));
     }
     const recentResults = lg.results.filter(r => r.h === c.id || r.a === c.id).slice(-5).map(r => {
       const home = r.h === c.id, gf = home ? r.hg : r.ag, ga = home ? r.ag : r.hg;
@@ -2532,6 +2566,7 @@ class GameWorld {
       continental: this._continentalView(),
       liveMatch: this.liveMatch ? this.halftimeView() : null,
       lastMatch: this.lastMatch,
+      career: this._careerLevel(),
       manager: { name: this.manager.name, wealth: Math.round(this.manager.wealth), ownedClubId: this.manager.ownedClubId, reputation: this.manager.reputation, badge: this.manager.badge || 0, status: this.manager.status || 'employed', resigned: !!this.manager.resigned, sacks: this.manager.sacks || 0, nationalTeam: this.intl && this.intl.job ? this.intl.job.country : null },
       ownedClub: this._clubSummary(this.clubById(this.manager.ownedClubId)),
       ...this._careerViews(c, lg),
