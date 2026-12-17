@@ -45,6 +45,12 @@ through `.github/workflows/pages.yml`).*
 
 ## Completed in this release
 See `docs/INTEGRATION_CHANGELOG.md`. In short:
+* **Round 4 (2026-12-17), photo identity prototype:** see `docs/ROUND4_PHOTO_IDENTITY_REPORT.md`.
+  `src/identity/` (record, packs, `ensurePrototype` once per career via `flags.identityProto`),
+  applied last in `mergeForRenderer`. Pack `proto-01` in `public/identities/proto-01/`. 3D:
+  `athleteIdentitySkin` and `ATH_ID_FAILED` in `public/match3d.js`. Card photo: `photoPortrait` in
+  `public/portraits.js` (`VERSION` `p6`). Import check `public/asset-import.js` in the Studio.
+  Cache v43. Build tools in `tools/character-pipeline/identity/`. Tests: `test/identity.test.js`.
 * **Round 3 (2026-12-17), photoreal player identity:** see `docs/ROUND3_PLAYER_IDENTITY_REPORT.md`.
   Strand-shaded hair on every hairstyle (`athleteHairMaterial`), full-scalp dreadlocks
   (`dreadsGeometry`, `dreadsMaterial`), neck and collar fixes (`closeNeckHoles`; skin detail starts
@@ -130,8 +136,8 @@ See `docs/INTEGRATION_CHANGELOG.md`. In short:
   version for match players far from the camera would help phones.
 * About one header chance in six is still struck with the foot (it starts while the other side has
   the ball). Keepers now throw or roll the ball out after a catch.
-* Photographic (AI-generated) portrait faces: needs an image-generation service and the owner's
-  go-ahead on cost; the build machine used for round 2 could not reach one.
+* Photo identities: only the prototype `proto-01` exists, by request, until the owner approves it.
+  Limits (mirrored far side, hairline edge, faint goatee, 60 FPS unmeasured) are in the Round 4 report.
 * **Athletes:**
   * MakeHuman-based (photographic skins, modelled hair), not hand-sculpted; faces vary within
     MakeHuman's range. Hairlines of the short styles are cut-outs (soft only with antialiasing).
