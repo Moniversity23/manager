@@ -45,6 +45,12 @@ through `.github/workflows/pages.yml`).*
 
 ## Completed in this release
 See `docs/INTEGRATION_CHANGELOG.md`. In short:
+* **Round 2 (2026-12-17):** view picker under Continue (the way back from Instant result); 3D
+  portraits in every view mode with a photo finish, clean collar and lips, restored skin sheen, and
+  the MakeHuman text removed from the skin atlases (portrait `VERSION` `p4`); assistant's transfer
+  shortlist and fit line per player; coach's training report with one-tap plans; "The race" card.
+  The owner's two directives are merged in `docs/REALISM_DIRECTIVE_MERGED.md`. Cache
+  `gaffer-shell-v41`.
 * **Realism and engagement upgrade (2026-12-17):**
   * faces: a skin depth map baked in Blender from the athlete base (`tools/character-pipeline/blender/`,
     `public/models/athletes/skin-detail.webp`, full athletes only), pore-level shine, glossier dark
@@ -114,6 +120,8 @@ See `docs/INTEGRATION_CHANGELOG.md`. In short:
 ## Outstanding
 * About one header chance in six is still struck with the foot (it starts while the other side has
   the ball). Keepers now throw or roll the ball out after a catch.
+* Photographic (AI-generated) portrait faces: needs an image-generation service and the owner's
+  go-ahead on cost; the build machine used for round 2 could not reach one.
 * **Athletes:**
   * MakeHuman-based (photographic skins, modelled hair), not hand-sculpted; faces vary within
     MakeHuman's range. Hairlines of the short styles are cut-outs (soft only with antialiasing).
@@ -151,7 +159,7 @@ cd tools/character-pipeline && node build-bodies.mjs [--export]   # the earlier 
   * half-start timing;
   * screenshots of every hub on desktop and phone.
 * **Deploy:** push `main`; the Pages workflow builds, lints and uploads `public/`. Bump `CACHE` in
-  `public/sw.js` when shipped files change (now `gaffer-shell-v40`).
+  `public/sw.js` when shipped files change (now `gaffer-shell-v41`).
 * **Audio builds** (Python 3.12 with kokoro-onnx, soundfile and numpy, in a venv outside git):
   `tools/commentary/README.md` and `tools/stadium-audio/README.md`.
 

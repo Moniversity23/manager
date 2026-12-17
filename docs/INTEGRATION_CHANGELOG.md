@@ -1243,3 +1243,38 @@ And the world field `managers`. A save made before this section loads with none 
   * `public/portraits.js`: `VERSION` `p3`; `public/sw.js`: `gaffer-shell-v40`.
 * **Tests:** `npm test` (the portrait key test now expects `p3-`). Screenshots of the athlete lab, the
   stadium by weather, the dashboard, the title page and the full-time report checked in headless Chrome.
+
+## Round 2: realism and play review (2026-12-17)
+* **Before:**
+  * after choosing Instant result there was no way back to the 3D or 2D view from the dashboard;
+  * player cards fell back to cartoon avatars in Instant result mode;
+  * portraits had holes in the collar, moustache shells over the lips, the physical skin sheen
+    silently off (the check looked for `athlete-skin2` while the key was `athlete-skin4`), and
+    "PUBLICDOMAIN MAKEHUMAN.ORG" baked into the skin atlases;
+  * the transfer market offered a 4th-tier club players it could never afford, with no sense of fit;
+  * training was a focus and an intensity, with no feedback.
+* **Change:**
+  * `public/index.html`: `viewPicker`, `setViewMode` (five view buttons under Continue);
+    `portraits3d` no longer skips Instant result; market `marketFit`, `marketTargets` (assistant's
+    shortlist), fit line per row and the `#tFit` filter (within budget, would start for you, best
+    deals first); `trainingReport` (averages by area, weakest marked with a one-tap plan, fitness
+    warning, improvers, young players with most room to grow); `chaseCard` ("The race").
+  * `public/match3d.js`: beard lip mask (`athlete-beard3-`), `portraitSkin` key test fixed,
+    two-sided kit in portraits, softer lights, photo finish (vignette, warm soft-light grade, seeded
+    grain, so the same player always gets the same image).
+  * `public/models/athletes/skin-*.webp`: the MakeHuman text painted over (see
+    `assets/licences/ASSET_REGISTER.md`); sizes in `index.json`, hashes in
+    `assets/characters/athletes-files.json`.
+  * `public/portraits.js` `VERSION` `p4`; `public/sw.js` `gaffer-shell-v41`.
+  * `docs/REALISM_DIRECTIVE_MERGED.md`: the owner's two directives merged, with a verification
+    matrix.
+  * No engine, save or simulation fields changed; every new card reads the snapshot only.
+* **Not done, and why:** photographic AI-generated faces need an image-generation service, which
+  this build machine's network blocks; a dedicated mocap dribble set and more keeper saves need
+  licensed motion data that was not reachable; dreadlocks still render as ribbons.
+* **Checks:** headless Chrome screenshots of the dashboard (picker, race card), the market (shortlist,
+  fit lines, deal sort), the training report and the squad cards in Instant mode; before and after
+  portrait renders. Test results below.
+* **Test results (2026-12-17, this machine):** `npm test` (build, ESLint, Vitest): 34 files, 252 tests
+  passed; soak inside the suite 96 weeks at a median 236 ms/week. `npm run soak -- 10`: 320 weeks in
+  84.5 s (264 ms/week including season ends), zero exceptions.

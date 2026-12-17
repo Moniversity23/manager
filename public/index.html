@@ -552,6 +552,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .form-strip{display:flex;gap:5px}
 .form-result{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-family:var(--fm);font-size:9px;font-weight:700;background:rgba(255,255,255,.12);color:#f4f7ed}
 .form-w{background:#508342}.form-d{background:#687567}.form-l{background:#a55049}
+.mk-fit{font-size:10.5px;margin-top:3px;color:var(--tx2,#b8c2b8);white-space:nowrap}.mk-fit.good{color:var(--ac);font-weight:600}
+.tr-row{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0;text-transform:capitalize}.tr-row span{width:70px}.tr-row b{width:24px;text-align:right}.tr-bar{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}.tr-bar i{display:block;height:100%;border-radius:4px}
+.chase-card .ch-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}.chase-card .ch-row:first-of-type{border-top:0}.chase-card .ch-row span:last-child{color:var(--tx2,#b8c2b8);text-align:right}
+.view-pick{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;justify-content:flex-end}.view-pick button{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--tx2,#b8c2b8);border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}.view-pick button.on{background:var(--ac);color:#0b130b;border-color:var(--ac);font-weight:700}
 .lvl-card{display:flex;align-items:center;gap:14px;padding:12px 14px}
 .lvl-badge{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-family:var(--fm);font-weight:800;font-size:18px;color:#0b1a10;background:conic-gradient(from 200deg,#ffd54a,#9be15d,#3fd1b5,#ffd54a);box-shadow:0 0 0 3px rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.35)}
 .lvl-main{flex:1;min-width:0}.lvl-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
@@ -2695,6 +2699,7 @@ function rDash(){
   ${installBanner()}
   ${heroCard()}
   ${careerCard()}
+  ${chaseCard()}
   ${scoutCard()}
   ${ds.stage && ds.stage !== 'ok' ? `<div class="banner red"><b style="color:var(--rd)">In debt for ${ds.seasons} season${ds.seasons > 1 ? 's' : ''}.</b> ${ds.frozen ? 'Transfer spending is frozen.' : ''} After 3 seasons in debt the board sells players. <a href="#" onclick="navTo('finances');return false" style="color:var(--bl)">Finances →</a></div>` : ''}
   ${STATE.manager && STATE.manager.status === 'sacked' ? `<div class="banner red"><b style="color:var(--rd)">You have been sacked.</b> <a href="#" onclick="navTo('career');return false" style="color:var(--bl)">Choose a new club →</a></div>` : ''}
@@ -3502,7 +3507,28 @@ function rTactics(){
       <div class="small dim" style="margin-bottom:10px">Training runs itself every week for the whole squad. Change these only if you want to steer it.</div>
       <label class="lbl">Focus</label><div class="row" style="margin-bottom:12px">${STATE.trainingFocuses.map(f => `<button class="btn bsm ${STATE.trainingFocus === f ? 'bact' : 'bg'}" onclick="setTac('trainingFocus','${f}')">${f}</button>`).join('')}</div>
       <label class="lbl">Intensity</label><div class="row">${[1, 2, 3, 4, 5].map(i => `<button class="btn bsm ${STATE.trainingIntensity === i ? 'bact' : 'bg'}" onclick="setTac('trainingIntensity',${i})">${i}</button>`).join('')}</div>
-      <div class="small dim mt8">Higher intensity slows weekly recovery and raises the risk of training knocks. Training never lowers an attribute.</div></div></div>`;
+      <div class="small dim mt8">Higher intensity slows weekly recovery and raises the risk of training knocks. Training never lowers an attribute.</div></div></div>
+    ${trainingReport()}`;
+}
+// The coach's training report: where the squad is weakest (and the focus that trains it), who has
+// improved this season, which young players have the most room to grow, and a word on fitness.
+const FOCUS_SET = { technical: ['passing', 'dribbling', 'finishing'], physical: ['pace', 'strength', 'workRate'], tactical: ['defending', 'vision', 'passing'], mental: ['vision', 'workRate', 'defending'] };
+function trainingReport(){
+  const sq = (STATE.squad || []).filter(p => p.attributes && p.position !== 'GK'); if (!sq.length) return '';
+  const avg = Object.fromEntries(Object.entries(FOCUS_SET).map(([f, ks]) => [f, Math.round(sq.reduce((t, p) => t + ks.reduce((a, k) => a + (p.attributes[k] || 0), 0) / ks.length, 0) / sq.length)]));
+  const order = Object.entries(avg).sort((a, b) => a[1] - b[1]), weak = order[0], strong = order[order.length - 1];
+  const up = [...(STATE.squad || []), ...(STATE.youth || [])].filter(p => p.progress > 0).sort((a, b) => b.progress - a.progress).slice(0, 4);
+  const young = [...(STATE.squad || []), ...(STATE.youth || [])].filter(p => p.age <= 21 && (p.pot || 0) > (p.ovr || 0)).sort((a, b) => (b.pot - b.ovr) - (a.pot - a.ovr)).slice(0, 3);
+  const tired = (STATE.squad || []).filter(p => (p.fitness ?? 100) < 70).length;
+  const bar = (f, v) => `<div class="tr-row"><span>${f}</span><div class="tr-bar"><i style="width:${Math.min(100, v)}%;background:${f === weak[0] ? 'var(--or,#e0a030)' : 'var(--ac)'}"></i></div><b>${v}</b></div>`;
+  return `<div class="card tr-card mt12"><div class="ch">Coach's training report</div><div class="g2">
+    <div><div class="small dim" style="margin-bottom:6px">Squad average by training area (outfield players)</div>${order.map(([f, v]) => bar(f, v)).join('')}
+      <div class="small mt8">${STATE.trainingFocus === weak[0] ? `You are already working on <b>${weak[0]}</b>, the squad's weakest area.` : `The weakest area is <b>${weak[0]}</b> (${weak[1]}), ${strong[1] - weak[1]} behind ${strong[0]}.`}</div>
+      ${STATE.trainingFocus === weak[0] ? '' : `<button class="btn bp bxs mt8" onclick="setTac('trainingFocus','${weak[0]}')">Train ${weak[0]}</button>`}
+      ${tired >= 4 && (STATE.trainingIntensity || 3) >= 4 ? `<div class="small mt8" style="color:var(--rd)">${tired} players are below 70% fitness. Lower intensity helps them recover.</div>` : ''}</div>
+    <div><div class="small dim" style="margin-bottom:6px">Improved this season</div>${up.length ? up.map(p => `<div class="lbr">${playerPortrait(p, 30)}<div style="flex:1;min-width:0"><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> <span class="small dim">${esc(p.position)} · ${p.age}</span></div><span class="up-a">▲${p.progress}</span></div>`).join('') : '<div class="small dim">Nobody yet. Training shows in ratings over a few weeks.</div>'}
+      <div class="small dim" style="margin:10px 0 6px">Most room to grow</div>${young.length ? young.map(p => `<div class="lbr">${playerPortrait(p, 30)}<div style="flex:1;min-width:0"><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> <span class="small dim">${esc(p.position)} · ${p.age} · ${p.ovr} now, up to ${p.pot}</span></div>${(p.trainFocus || 'club') === 'position' ? '<span class="small dim">Key skills</span>' : `<button class="btn bg bxs" title="Train the key skills of his position" onclick="setTraining(${p.id},'position').then(()=>renderSection('tactics'))">Key skills</button>`}</div>`).join('') : '<div class="small dim">No young players with room to grow.</div>'}</div>
+  </div></div>`;
 }
 async function setTac(key, val){
   const r = await post('/api/tactics', { [key]: val });
@@ -3544,17 +3570,44 @@ function marketScreen(view){
   ${bids.length && !isFree ? `<div class="card"><div class="ch">Offers for your players</div>${bids.map(bidRow).join('')}</div>` : ''}
   <div class="row" style="margin-bottom:10px"><input id="tSearch" placeholder="Search name…" oninput="filterMarket()" style="flex:1;min-width:130px">
     <select id="tPos" onchange="filterMarket()" style="max-width:110px"><option value="">Any pos</option>${['GK','CB','LB','RB','CDM','CM','CAM','LW','RW','ST','CF'].map(p => `<option>${p}</option>`).join('')}</select>
-    <select id="tAge" onchange="filterMarket()" style="max-width:110px"><option value="99">Any age</option><option value="21">≤21</option><option value="23">≤23</option><option value="27">≤27</option></select></div>
+    <select id="tAge" onchange="filterMarket()" style="max-width:110px"><option value="99">Any age</option><option value="21">≤21</option><option value="23">≤23</option><option value="27">≤27</option></select>
+    <select id="tFit" onchange="filterMarket()" style="max-width:170px"><option value="">Everyone</option><option value="afford">Within budget</option><option value="start">Would start for you</option><option value="deal">Best deals first</option></select></div>
+  ${isFree ? '' : marketTargets(market)}
   <div class="small dim" style="margin-bottom:8px">Transfer budget <b style="color:var(--ac)">${money(STATE.transferBudget)}</b> · wage room ${money(STATE.budget?.wageHeadroom || 0)}/wk · balance ${money(STATE.finances)}. Ratings of players you have not scouted are ranges (~). ${isFree ? 'Free agents have no club: no fee, just wages and a signing bonus, any time of the season.' : 'Shown: listed, unhappy, final-year and scouted players at other clubs.'}</div>
   <div class="card" style="overflow-x:auto;padding:0"><table class="st" id="tTbl" style="min-width:820px"><thead><tr><th>PLAYER</th><th class="tc">POS</th><th class="tc">AGE</th><th class="tc">OVR</th><th class="tc">POT</th><th>CLUB</th><th class="tc">CONTRACT</th><th class="tc">VALUE</th><th class="tc">WAGE</th><th></th></tr></thead><tbody>
-  ${market.map(p => `<tr data-s="${esc(p.name.toLowerCase())}" data-pos="${esc(p.position)}" data-age="${p.age}"><td><div class="mk-p">${playerPortrait(p, 34)}<div style="min-width:0"><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> ${statusTag(p)}<div class="small dim">${flagSVG(p.nation, 14)} ${esc(p.nation)} · ${esc(p.pers || '?')}${p.fog ? ` · ${p.known}% known` : ''}</div></div></div></td><td class="tc"><span class="tag tb2">${esc(p.position)}</span></td><td class="tc dim">${p.age}</td><td class="tc">${ovrCell(p)}</td><td class="tc">${potCell(p)}</td><td class="small dim">${esc(p.fromClub)}${p.shortlisted ? ' <span class="tag tb2">SCOUTED</span>' : ''}</td><td class="tc dim">${p.contractYears} yr</td><td class="tc" style="color:var(--ac)">${money(p.marketValue)}</td><td class="tc dim">${money(p.weeklyWage)}</td>
-    <td><div class="row"><button class="btn bp bxs" onclick="openBid(${p.id})">${p.fromClubId ? 'Offer' : 'Sign'}</button>${p.loanAvailable && p.fromClubId ? `<button class="btn bs bxs" onclick="openLoan(${p.id})">Loan</button>` : ''}${p.fog ? `<button class="btn bg bxs" title="Scout him" onclick="scoutPlayer(${p.id})">🔭</button>` : ''}</div></td></tr>`).join('')}
+  ${market.map(p => { const f = marketFit(p); return `<tr data-s="${esc(p.name.toLowerCase())}" data-pos="${esc(p.position)}" data-age="${p.age}" data-afford="${f.afford ? 1 : 0}" data-gain="${f.gain}" data-deal="${f.deal}"><td><div class="mk-p">${playerPortrait(p, 34)}<div style="min-width:0"><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> ${statusTag(p)}<div class="small dim">${flagSVG(p.nation, 14)} ${esc(p.nation)} · ${esc(p.pers || '?')}${p.fog ? ` · ${p.known}% known` : ''}</div></div></div></td><td class="tc"><span class="tag tb2">${esc(p.position)}</span></td><td class="tc dim">${p.age}</td><td class="tc">${ovrCell(p)}</td><td class="tc">${potCell(p)}</td><td class="small dim">${esc(p.fromClub)}${p.shortlisted ? ' <span class="tag tb2">SCOUTED</span>' : ''}</td><td class="tc dim">${p.contractYears} yr</td><td class="tc" style="color:var(--ac)">${money(p.marketValue)}</td><td class="tc dim">${money(p.weeklyWage)}</td>
+    <td><div class="row"><button class="btn bp bxs" onclick="openBid(${p.id})">${p.fromClubId ? 'Offer' : 'Sign'}</button>${p.loanAvailable && p.fromClubId ? `<button class="btn bs bxs" onclick="openLoan(${p.id})">Loan</button>` : ''}${p.fog ? `<button class="btn bg bxs" title="Scout him" onclick="scoutPlayer(${p.id})">🔭</button>` : ''}</div>${f.tag}</td></tr>`; }).join('')}
   ${market.length ? '' : `<tr><td colspan="10" class="dim" style="padding:16px;text-align:center">${isFree ? 'No free agents on the market right now. Players released by clubs appear here.' : 'Nobody listed right now. Scouting finds more players.'}</td></tr>`}
   </tbody></table></div>`;
 }
 function filterMarket(){
-  const s = document.getElementById('tSearch').value.toLowerCase(), pos = document.getElementById('tPos').value, age = +document.getElementById('tAge').value;
-  document.querySelectorAll('#tTbl tbody tr').forEach(r => { r.style.display = r.dataset.s.includes(s) && (!pos || r.dataset.pos === pos) && +r.dataset.age <= age ? '' : 'none'; });
+  const s = document.getElementById('tSearch').value.toLowerCase(), pos = document.getElementById('tPos').value, age = +document.getElementById('tAge').value, fit = (document.getElementById('tFit') || {}).value || '';
+  const body = document.querySelector('#tTbl tbody'); if (!body) return;
+  const rows = [...body.querySelectorAll('tr[data-s]')];
+  rows.forEach(r => { r.style.display = r.dataset.s.includes(s) && (!pos || r.dataset.pos === pos) && +r.dataset.age <= age && (fit !== 'afford' || r.dataset.afford === '1') && (fit !== 'start' || +r.dataset.gain > 0) ? '' : 'none'; });
+  // Best deals first: how much better than your own man in his position, for what he costs you.
+  if (!rows.length) return;
+  if (!body.dataset.order) body.dataset.order = '1', rows.forEach((r, i) => { r.dataset.i = i; });
+  rows.slice().sort(fit === 'deal' ? (a, b) => +b.dataset.deal - +a.dataset.deal : (a, b) => +a.dataset.i - +b.dataset.i).forEach(r => body.appendChild(r));
+}
+// How a player on the market fits your club: his rating (the middle of the range when you have not
+// scouted him) against the best you have in his position, and whether the fee fits your budget.
+function marketFit(p){
+  const est = p.fog ? Math.round(((p.ovrLo || 0) + (p.ovrHi || 0)) / 2) : (p.ovr || 0);
+  const mine = (STATE.squad || []).filter(x => x.position === p.position).map(x => x.ovr || 0);
+  const best = mine.length ? Math.max(...mine) : 0, gain = est - best;
+  const budget = STATE.transferBudget || 0, afford = (p.marketValue || 0) <= budget;
+  const deal = Math.round((gain + (p.age <= 23 ? 3 : 0) - (p.age >= 31 ? 3 : 0)) * 1000 / Math.max(1, Math.sqrt((p.marketValue || 0) / 1000 + 25)) + (afford ? 100 : 0));
+  const tag = !mine.length ? '<div class="mk-fit good">Fills an empty position</div>'
+    : gain >= 3 ? `<div class="mk-fit good">${p.fog ? '~' : ''}+${gain} on your best ${esc(p.position)}${afford ? '' : ' · over budget'}</div>`
+    : gain >= -2 ? `<div class="mk-fit">Rotation option${afford ? '' : ' · over budget'}</div>` : `<div class="mk-fit dim">Backup for you${afford ? '' : ' · over budget'}</div>`;
+  return { est, gain, afford, deal, tag };
+}
+// The assistant's shortlist: up to three players you can afford who would start for you.
+function marketTargets(market){
+  const picks = market.map(p => ({ p, f: marketFit(p) })).filter(x => x.f.afford && x.f.gain >= 2).sort((a, b) => b.f.deal - a.f.deal).slice(0, 3);
+  if (!picks.length) return `<div class="card mk-targets"><div class="ch">Assistant's shortlist</div><div class="small dim">Nobody on this list is both within your ${money(STATE.transferBudget || 0)} budget and better than who you have. Scouting, free agents and loans find more players.</div></div>`;
+  return `<div class="card mk-targets"><div class="ch">Assistant's shortlist <span class="small dim">within budget and better than who you have</span></div>${picks.map(({ p, f }) => `<div class="lbr">${playerPortrait(p, 38)}<div style="flex:1;min-width:0"><a href="#" onclick="showPlayer(${p.id});return false" style="color:var(--tx);font-weight:600">${esc(p.name)}</a> <span class="small dim">${esc(p.position)} · ${p.age} · ${esc(p.fromClub)}</span><div class="small" style="color:var(--ac)">${p.fog ? 'About ' : ''}+${f.gain} on your best ${esc(p.position)} · ${money(p.marketValue)} · ${money(p.weeklyWage)}/wk</div></div><button class="btn bp bxs" onclick="openBid(${p.id})">Offer</button></div>`).join('')}</div>`;
 }
 function openBid(id){ return openTalks(id); }
 function openLoan(id){
@@ -4107,7 +4160,7 @@ function playerPortrait(p, size){
   return svg.replace('<span class="pt"', `<span class="pt" data-pk="${k}"`);
 }
 function portraitStyle(){ return PREFS.portraitStyle === 'light' ? 'light' : 'studio'; }
-function portraits3d(){ return PREFS.realBodies !== false && PREFS.models !== 'classic' && (PREFS.viewMode || '3d') !== 'instant' && typeof WebGLRenderingContext !== 'undefined'; }
+function portraits3d(){ return PREFS.realBodies !== false && PREFS.models !== 'classic' && typeof WebGLRenderingContext !== 'undefined'; }
 // A club's home kit as the server gives it to clubs that never designed their own (src/studio/kits.js).
 function portraitKit(clubId){
   const h = ((Number(clubId) || 0) * 137) % 360, s = 0.78, l = 0.48, a = s * Math.min(l, 1 - l);
@@ -4516,10 +4569,31 @@ function heroCard(){
       <div class="matchday-team ${!isHome && nf ? 'is-club' : ''}"><span class="team-crest" style="--team-hue:${hue(away)}">${esc(mark(away))}</span><b>${esc(away)}</b><small>${nf ? (nf.venue === 'A' ? 'AWAY' : nf.venue === 'N' ? 'NEUTRAL VENUE' : 'AWAY') : 'REST WEEK'}</small></div>
     </div>
     <div class="matchday-bottom"><div class="matchday-form"><span class="form-label">RECENT FORM</span><div class="form-strip">${form}</div><span class="matchday-rank">${STATE.position && STATE.week > 0 ? `${ordinal(STATE.position)} IN THE TABLE` : 'TABLE NOT STARTED'}</span></div>
-      <div class="hero-go"><button class="btn bp bm" onclick="advance()">▶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div></div>
+      <div class="hero-go"><button class="btn bp bm" onclick="advance()">▶ ${esc(STATE.continueLabel || 'Continue')}</button><div class="hero-links"><a href="#" onclick="navTo('lineup');return false">Line-up</a><span>·</span><a href="#" onclick="navTo('tactics');return false">Tactics</a>${STATE.lastMatch ? '<span>·</span><a href="#" onclick="showMatchReport(STATE.lastMatch);return false">Last result</a>' : ''}</div>${viewPicker()}</div>
     </div>
     ${tip ? `<div class="matchday-tip">👋 <b>Matchday routine</b> Resolve the decisions below, set your line-up and tactics, then continue to kick-off. <a href="#" onclick="PREFS.tipDone=1;savePrefs();renderSection('dash');return false">Got it</a></div>` : ''}
   </section>`;
+}
+// How the next match is shown, one tap from the Continue button (it was only in Settings, so after
+// choosing Instant result there was no way back from the match screen, which no longer opened).
+function viewPicker(){
+  const mode = PREFS.viewMode || '3d';
+  return `<div class="view-pick" role="group" aria-label="Match view">${[['3d', '🏟 3D'], ['full', '🗺 2D'], ['key', '⚡ Key'], ['commentary', '🎙 Radio'], ['instant', '⏭ Result']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" onclick="setViewMode('${v}')" title="${esc((VIEW_MODES.find(x => x[0] === v) || [, v])[1])}">${l}</button>`).join('')}</div>`;
+}
+function setViewMode(v){ PREFS.viewMode = v; savePrefs(); notify(`Matches now show as: ${(VIEW_MODES.find(x => x[0] === v) || [, v])[1]}`, 'g'); renderSection('dash'); }
+// The race you are in: the club just above you (or the one chasing you when you lead), the gap,
+// and how far the next better zone of the table is (promotion, the play-offs, safety).
+function chaseCard(){
+  const t = STATE.table || [], me = t.find(r => r.isMe); if (!me || !STATE.week || me.played < 2) return '';
+  const above = t.find(r => r.pos === me.pos - 1), below = t.find(r => r.pos === me.pos + 1);
+  const rank = z => ({ title: 0, champion: 0, promotion: 1, playoff: 2, continental: 2, mid: 3, '': 3, reelection: 4, relegation: 5 }[z || ''] ?? 3);
+  const better = t.filter(r => r.pos < me.pos && rank(r.zone) < rank(me.zone)).sort((a, b) => b.pos - a.pos)[0];
+  const rows = [];
+  if (above) rows.push(`<div class="ch-row"><span>Catch <b>${esc(above.club)}</b></span><span>${above.pts - me.pts === 0 ? 'level on points' : `${above.pts - me.pts} point${above.pts - me.pts === 1 ? '' : 's'} ahead`}${above.gd !== me.gd ? ` · goal difference ${above.gd > 0 ? '+' : ''}${above.gd}` : ''}</span></div>`);
+  else if (below) rows.push(`<div class="ch-row"><span>Stay ahead of <b>${esc(below.club)}</b></span><span>${me.pts - below.pts} point${me.pts - below.pts === 1 ? '' : 's'} behind you</span></div>`);
+  if (better && better !== above) rows.push(`<div class="ch-row"><span>${esc(better.zoneLabel || (rank(me.zone) >= 4 ? 'Safety' : 'The next zone'))}</span><span>${better.pts - me.pts} point${better.pts - me.pts === 1 ? '' : 's'} away (${ordinal(better.pos)} place)</span></div>`);
+  const left = Math.max(0, (STATE.totalWeeks || 0) - (STATE.week || 0));
+  return rows.length ? `<div class="card chase-card"><div class="ch">The race <span class="small dim">${ordinal(me.pos)} · ${me.pts} pts · ${left} week${left === 1 ? '' : 's'} left</span></div>${rows.join('')}</div>` : '';
 }
 // Your level as a manager (experience from every match, honour and season; see the engine's
 // _careerLevel), with how far it is to the next.

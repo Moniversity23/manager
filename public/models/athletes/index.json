@@ -49,32 +49,32 @@
     "young_caucasian": {
      "file": "skin-young_caucasian-match.webp",
      "avg": "#e0a889",
-     "bytes": 18178
+     "bytes": 21570
     },
     "young_african": {
      "file": "skin-young_african-match.webp",
      "avg": "#5e3c2b",
-     "bytes": 15850
+     "bytes": 18522
     },
     "young_asian": {
      "file": "skin-young_asian-match.webp",
      "avg": "#c79b82",
-     "bytes": 17498
+     "bytes": 20744
     },
     "middleage_caucasian": {
      "file": "skin-middleage_caucasian-match.webp",
      "avg": "#cea083",
-     "bytes": 17692
+     "bytes": 21114
     },
     "middleage_african": {
      "file": "skin-middleage_african-match.webp",
      "avg": "#653e2c",
-     "bytes": 14720
+     "bytes": 17084
     },
     "middleage_asian": {
      "file": "skin-middleage_asian-match.webp",
      "avg": "#d1a387",
-     "bytes": 18366
+     "bytes": 22050
     }
    },
    "hair": {
@@ -225,32 +225,32 @@
   "young_caucasian": {
    "file": "skin-young_caucasian.webp",
    "avg": "#e0a989",
-   "bytes": 83260
+   "bytes": 79794
   },
   "young_african": {
    "file": "skin-young_african.webp",
    "avg": "#5e3c2b",
-   "bytes": 62346
+   "bytes": 59274
   },
   "young_asian": {
    "file": "skin-young_asian.webp",
    "avg": "#c89b82",
-   "bytes": 78790
+   "bytes": 74166
   },
   "middleage_caucasian": {
    "file": "skin-middleage_caucasian.webp",
    "avg": "#cea083",
-   "bytes": 86450
+   "bytes": 82740
   },
   "middleage_african": {
    "file": "skin-middleage_african.webp",
    "avg": "#653e2c",
-   "bytes": 64716
+   "bytes": 60244
   },
   "middleage_asian": {
    "file": "skin-middleage_asian.webp",
    "avg": "#d1a387",
-   "bytes": 91000
+   "bytes": 87900
   }
  },
  "eyes": [

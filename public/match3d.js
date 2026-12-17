@@ -1621,7 +1621,11 @@ function athleteBeardMaterial(src, col, stubble) {
     // stubble thin enough for the skin to show through.
     const k = stubble ? 0.85 : 1.25;
     m.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // The lips stay clear: the beard thins out over the mouth (bind pose, model metres), so it
+      // reads as a moustache and a chin beard around his lips, not a dark patch over them.
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBeardP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBeardP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBeardP;').replace('#include <map_fragment>', `#include <map_fragment>
+        { float lipE = length(vec2(vBeardP.x / 0.028, (vBeardP.y - 1.535) / 0.0115)); diffuseColor.a *= mix(1.0, smoothstep(0.7, 1.3, lipE), step(0.12, vBeardP.z)); }
         #ifdef USE_MAP
         float bh = fract(sin(dot(floor(vMapUv * 900.0), vec2(12.9898, 78.233))) * 43758.5453);
         diffuseColor.rgb *= 0.78 + 0.4 * bh;
@@ -1630,7 +1634,7 @@ function athleteBeardMaterial(src, col, stubble) {
         diffuseColor.a = min(1.0, diffuseColor.a * ${k.toFixed(2)});
         #endif`);
     };
-    m.customProgramCacheKey = () => 'athlete-beard2-' + k;
+    m.customProgramCacheKey = () => 'athlete-beard3-' + k;
     return m;
   });
 }
@@ -3486,7 +3490,7 @@ async function portraitStage() {
   scene.add(new THREE.HemisphereLight(0xe4ecff, 0x2a2622, 0.42));
   // Studio headshot lighting: a large warm key from the camera's left and above, a soft cool fill,
   // and a strong rim behind him that lifts his hair and shoulders off the backdrop.
-  const key = new THREE.DirectionalLight(0xfff0de, 2.6), fill = new THREE.DirectionalLight(0xd6e4ff, 0.55), rim = new THREE.DirectionalLight(0xdfe9ff, 2.4);
+  const key = new THREE.DirectionalLight(0xfff0de, 2.3), fill = new THREE.DirectionalLight(0xd6e4ff, 0.75), rim = new THREE.DirectionalLight(0xdfe9ff, 2.0);
   scene.add(key, key.target, fill, fill.target, rim, rim.target);
   // The backdrop: a lit studio wall, a little of his club's colour, darker towards the edges.
   const bc = document.createElement('canvas'); bc.width = bc.height = 256;
@@ -3509,7 +3513,7 @@ function portraitSkin(fig) {
   fig.traverse(o => {
     if (!o.isMesh) return;
     const swap = m => {
-      if (!m || !m.userData || !m.userData.eye || m.userData.portrait || !m.isMeshStandardMaterial || !m.customProgramCacheKey || m.customProgramCacheKey() !== 'athlete-skin2') return m;
+      if (!m || !m.userData || !m.userData.eye || m.userData.portrait || !m.isMeshStandardMaterial || !m.customProgramCacheKey || !/^athlete-skin\d/.test(m.customProgramCacheKey())) return m;
       // Everything of the original (maps, transparency, depth and offset settings of the face-detail
       // layer) is kept; only the finish changes.
       const pm = new THREE.MeshPhysicalMaterial();
@@ -3546,6 +3550,8 @@ async function renderPortraitNow(look, { kit = {}, gk = false, size = 256, type 
   const fig = makeAthlete(F, AS.A, AS.hair, looks.geo, { ...m, gk, gloveColour: null });
   fig.rotation.y = -Math.PI / 2;                              // facing the camera's side (+Z), as on the podium
   portraitSkin(fig);
+  // The inside of his shirt shows through the neckline (no backdrop through the collar).
+  fig.traverse(o => { if (o.isMesh && (o.geometry.userData.part || (o.material && o.material.name)) === 'kit') for (const x of (Array.isArray(o.material) ? o.material : [o.material])) if (x) x.side = THREE.DoubleSide; });
   scene.add(fig);
   try {
     // A relaxed standing pose, the same frame for everyone.
@@ -3582,7 +3588,16 @@ async function renderPortraitNow(look, { kit = {}, gk = false, size = 256, type 
     renderer.setSize(size * 2, size * 2, false);
     renderer.render(scene, camera);
     P.out.width = P.out.height = size;
-    { const o = P.out.getContext('2d'); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(P.canvas, 0, 0, size, size); }
+    { const o = P.out.getContext('2d'); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(P.canvas, 0, 0, size, size);
+      // A photograph's finish: a gentle lens vignette, a touch of warmth in the light and fine film
+      // grain (seeded by his look, so the same player always gets the same picture).
+      const vg = o.createRadialGradient(size * 0.5, size * 0.42, size * 0.3, size * 0.5, size * 0.5, size * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, light ? 'rgba(20,24,30,0.22)' : 'rgba(0,0,0,0.38)');
+      o.fillStyle = vg; o.fillRect(0, 0, size, size);
+      o.globalCompositeOperation = 'soft-light'; o.fillStyle = 'rgba(255,214,170,0.10)'; o.fillRect(0, 0, size, size); o.globalCompositeOperation = 'source-over';
+      const id = o.getImageData(0, 0, size, size), px = id.data; let sd = 0; for (const ch of JSON.stringify(look)) sd = (Math.imul(sd, 31) + ch.charCodeAt(0)) | 0;
+      for (let i = 0; i < px.length; i += 4) { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; const n = ((sd >>> 24) - 128) * 0.045; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+      o.putImageData(id, 0, 0); }
     if (globalThis.__m3dDebug !== false) globalThis.__portraitDebug = { head: head.toArray(), top: top.toArray(), neck: neck.toArray(), aim: aim.toArray(), cam: camera.position.toArray(), H, fig: fig.position.toArray(), face: new THREE.Vector3(0, 0, 1).applyQuaternion(fig.getWorldQuaternion(new THREE.Quaternion())).toArray() };
     return await new Promise(res => { try { P.out.toBlob(b => res(b), type, 0.88); } catch (e) { res(null); } });
   } finally {
