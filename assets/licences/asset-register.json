@@ -761,6 +761,51 @@
       "processedSha256": "a77ba06cc4a7526690473deec049677626c24b36465cec10d7327df8ffe23957",
       "usage": "The full athletes' skin shading (close-ups, portraits, award ceremonies)",
       "modifications": "Ambient occlusion baked with Blender Cycles (bpy 5.3.1) by tools/character-pipeline/blender/bake_detail.py; packed to WebP by pack_detail.py"
+    },
+    {
+      "name": "Prototype player photo (proto-01 source)",
+      "url": "Supplied by the game's owner, Promise, in the Round 4 brief (image 409 of 16), 2026-12-17",
+      "creator": "Unknown; supplied by the game's owner. It looks AI-generated and shows a fictional man; who made it and its terms are not stated",
+      "licence": "Owner-supplied for use in the game (the owner said: \"I have also added pictures/images you can use\"). Provenance and terms to be confirmed by the owner's legal team",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "downloaded": "2026-12-17",
+      "sha256": "8c5b17ddbb2d4809e4e6dfd620543993ac63fad874a079a1039bfccf144829c6",
+      "original": "Kept outside git (the 864 x 1152 JPEG as supplied)",
+      "processed": "public/identities/proto-01/portrait.webp, face.webp, face-match.webp, shirt-mask.png",
+      "processedSha256": "portrait 54d8d138543b850ed195211cce7fda28e51d5a395d6c3489c80bad90541d28b6; face 17d2ab14db55b7dce08ba6583c26210aacd120c8bdb154624777ed1093a3e0a2; face-match 18ec747a1b90bee50d9afe1261013c92c91f0eda4001a76f364e6783eecb17af; shirt-mask f0e69455066e4d2284419c3f4b19bb8dcfe9f31d61715f1b0a5bd54ea9b626fb",
+      "usage": "The Round 4 prototype player's portrait, face texture and fitted 3D head (src/identity/packs.js, pack proto-01)",
+      "modifications": "Cropped so no brand mark is in frame; face projected onto the game's own head in its skin-atlas layout, mouth closed by inpainting, hidden side mirrored, light flattened, body toned to match; shirt recoloured to the club's colour at run time (tools/character-pipeline/identity/)"
+    },
+    {
+      "name": "MediaPipe Face Landmarker model (face_landmarker.task)",
+      "url": "https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker",
+      "creator": "Google",
+      "licence": "Apache-2.0",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "downloaded": "2026-12-17",
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+      "original": "Kept outside git (build tool only)",
+      "processed": "(build tool only, not shipped)",
+      "processedSha256": "",
+      "usage": "Finding face landmarks on the photo and on the game's head while fitting the head (tools/character-pipeline/identity/lm.py)",
+      "modifications": "None; not shipped"
+    },
+    {
+      "name": "mediapipe 1.4.0 and opencv-python-headless 5.1.0",
+      "url": "https://github.com/google-ai-edge/mediapipe ; https://github.com/opencv/opencv-python",
+      "creator": "Google; OpenCV team",
+      "licence": "Apache-2.0 (both)",
+      "commercialUse": true,
+      "attributionRequired": false,
+      "downloaded": "2026-12-17",
+      "sha256": "(build tool only, not shipped)",
+      "original": "A Python virtual environment outside git",
+      "processed": "(build tool only, not shipped)",
+      "processedSha256": "",
+      "usage": "Landmarks, blur and inpainting while building the proto-01 face texture",
+      "modifications": "None; not shipped"
     }
   ]
 }

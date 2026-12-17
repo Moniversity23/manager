@@ -1,0 +1,6 @@
+{
+  "headNarrow": [0, 0], "chinNarrow": [0, 0], "chinIn": [0, 0], "noseNarrow": [0, 0], "mouthNarrow": [0, 0],
+  "lipsThin": [0, 0], "eyesSmall": [0, 0], "eyesClose": [0, 0], "asi": [0, 0], "cau": [0, 0], "younger": [0, 0],
+  "headRound": [0, 0], "headSquare": [0, 0],
+  "afr": [0.6, 0.6], "lipsFull": [0.45, 0.45], "noseWide": [0.45, 0.45], "mouthWide": [0, 0.8]
+}
