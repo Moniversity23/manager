@@ -146,8 +146,8 @@ describe('athletes: a player of his own', () => {
     for (const style of [...LOOK.HAIR, 'receding', 'lowFade', 'highFade']) {
       const r = athleteRecipe({ skin: 3, hairStyle: style, heightCm: 180, build: 7 });
       if (style === 'bald') expect(r.hair).toBeNull();
-      else if (style === 'waves') { expect(r.hair).toBeNull(); expect(r.scalp && r.scalp.waves).toBe(1); }      // painted on his scalp
-      else if (style === 'dreads') { expect(r.hair).toBeNull(); expect(r.dreads).toBe(true); }                  // built on his head bone
+      else if (style === 'waves') { expect(r.hair).toBe('buzz'); expect(r.scalp && r.scalp.waves).toBe(1); }    // a close-cut cap, the ripples painted on his scalp
+      else if (style === 'dreads') { expect(r.hair).toBe('buzz'); expect(r.dreads).toBe(true); }                // locks built on his head bone over a close-cut cap (a hairline, no bare crown)
       else expect(INDEX.hair[r.hair], style).toBeDefined();
       if (/fade|curls/i.test(style)) expect(r.scalp && r.scalp.fade, style).toBeTruthy();                      // fades are cut on the hair and shaded on the scalp
     }

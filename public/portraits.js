@@ -9,7 +9,7 @@
 // shared by every element showing the same player. Off when the close-up bodies are switched off
 // (Settings), without WebGL, or with the classic figures; the drawn portrait then stays.
 (function () {
-  const VERSION = 'p4';                    // bump when the portrait's framing or lighting changes (p2: 2026-12-02 studio headshot; p3: 2026-12-17 baked skin depth; p4: 2026-12-17 photo finish, clean neck, clear lips)
+  const VERSION = 'p5';                    // bump when the portrait's framing or lighting changes (p2: 2026-12-02 studio headshot; p3: 2026-12-17 baked skin depth; p4: 2026-12-17 photo finish, clean neck, clear lips; p5: 2026-12-17 hair strands, full dreadlocks, closed collar)
   const DB = 'gaffer-portraits', STORE = 'img', KEEP = 800;
   const want = new Map();                  // key → { look, kit, gk } for the portraits on screen
   const urls = new Map();                  // key → object URL, made this session

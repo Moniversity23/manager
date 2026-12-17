@@ -1334,6 +1334,40 @@ function sharedGeometry(src, pos, nrm) {
   g.setIndex(src.index);
   return g;
 }
+// Small holes in the skin round the base of his neck: the source model's skin was cut away under its
+// clothes a little beyond our kit's neckline, so specks of the shirt's inside showed above the
+// collar. Each such hole (a short loop of open edges, between the collarbones and the jaw, found by
+// position so the texture seams do not count) is closed with a fan of triangles over its own vertices:
+// no new vertices, so his shape targets and skinning are untouched.
+function closeNeckHoles(gm) {
+  const P = gm.attributes.position, I = gm.index; if (!P || !I) return 0;
+  const weld = new Int32Array(P.count), seen = new Map();
+  for (let i = 0; i < P.count; i++) { const k = `${P.getX(i).toFixed(4)},${P.getY(i).toFixed(4)},${P.getZ(i).toFixed(4)}`; if (!seen.has(k)) seen.set(k, i); weld[i] = seen.get(k); }
+  const ix = I.array, count = new Map(), dir = [];
+  for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = weld[ix[t + e]], b = weld[ix[t + (e + 1) % 3]], k = a < b ? a * 1e6 + b : b * 1e6 + a;
+    count.set(k, (count.get(k) || 0) + 1); dir.push([a, b, k]);
+  }
+  const next = new Map();
+  for (const [a, b, k] of dir) if (count.get(k) === 1) next.set(b, a);             // walked the other way: the fill faces out
+  const add = [], done = new Set();
+  for (const s0 of next.keys()) {
+    if (done.has(s0)) continue;
+    const loop = []; let v = s0;
+    while (v != null && !done.has(v) && loop.length < 80) { done.add(v); loop.push(v); v = next.get(v); }
+    if (v !== s0 || loop.length < 3 || loop.length >= 80) continue;
+    let per = 0, cy = 0;
+    for (let i = 0; i < loop.length; i++) { const a = loop[i], b = loop[(i + 1) % loop.length]; per += Math.hypot(P.getX(a) - P.getX(b), P.getY(a) - P.getY(b), P.getZ(a) - P.getZ(b)); cy += P.getY(a); }
+    cy /= loop.length;
+    if (per > 0.3 || cy < 1.25 || cy > 1.5) continue;                              // only the small ones round the base of the neck
+    for (let i = 1; i < loop.length - 1; i++) add.push(loop[0], loop[i], loop[i + 1]);
+  }
+  if (!add.length) return 0;
+  const out = new (ix.constructor === Uint16Array && P.count < 65536 ? Uint16Array : Uint32Array)(ix.length + add.length);
+  out.set(ix); out.set(add, ix.length);
+  gm.setIndex(new THREE.BufferAttribute(out, 1));
+  return add.length / 3;
+}
 function athleteBase(lod = 'full') {
   if (!ATH_P[lod]) ATH_P[lod] = (async () => {
     const t0 = performance.now();
@@ -1344,6 +1378,7 @@ function athleteBase(lod = 'full') {
       if (!o.isSkinnedMesh) return;
       const nm = o.material.name, part = nm.startsWith('beard-') ? (o.geometry.userData.part || nm) : nm;
       o.userData.part = part; parts[part] = o;
+      if (part === 'skin') closeNeckHoles(o.geometry);
       const gm = o.geometry, mp = gm.morphAttributes.position || [], mn = gm.morphAttributes.normal || [];
       gm.userData.base = { pos: compact(gm.attributes.position), nrm: compact(gm.attributes.normal) };
       gm.userData.targets = index.targets.map((id, t) => {
@@ -1390,8 +1425,10 @@ function athleteHair(A, style) {
 // His identity on the athlete: weights from his face (the Studio's sliders, or the hash of his look
 // as for every other part of his face), his heritage and skin, his build and his age; his hairstyle
 // (with a variant per player where a style has two) and beard.
-const ATH_HAIRSTYLE = { crop: ['short02', 'short01'], swept: ['short03', 'short01'], fade: ['short04', 'short02'], curly: ['afro01'], afro: ['afro01'], long: ['long01', 'ponytail01'], twists: ['cornrows', 'braid01'], mohawk: ['mohawk'], buzz: ['buzz'], receding: ['buzz'], bald: [],
-  waves: [], dreads: [], curls: ['afro01'], lowFade: ['short04', 'short02'], highFade: ['short04', 'short02'] };
+const ATH_HAIRSTYLE = { crop: ['short01', 'buzz'], swept: ['short01', 'short02'], fade: ['buzz'], curly: ['afro01'], afro: ['afro01'], long: ['long01', 'ponytail01'], twists: ['cornrows', 'braid01'], mohawk: ['mohawk'], buzz: ['buzz'], receding: ['buzz'], bald: [],
+  waves: ['buzz'], dreads: ['buzz'], curls: ['afro01'], lowFade: ['buzz'], highFade: ['buzz'] };
+// (short03 and short04 stay in the files but are no longer picked: the first falls
+// over one eye, the second reads as a bowl cut once a fade cuts its sides away.)
 // The scalp under (or instead of) the hair: how much of it is covered in his hair colour, and how far
 // down the sides and back that reaches (heights relative to his head's centre, in head radii: the
 // cover fades out between lo and hi). A fade is cut short on the sides; waves and a buzz cut are all
@@ -1536,7 +1573,7 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null, detail =
         diffuseColor *= sampledDiffuseColor;
         if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;
         else if (uDetailAmt > 0.0) {
-          vec3 dt = mix(vec3(1.0), texture2D(uDetail, vMapUv).rgb, smoothstep(1.4, 1.48, vAthPos.y));   // the head only (the collar meets the neck below)
+          vec3 dt = mix(vec3(1.0), texture2D(uDetail, vMapUv).rgb, smoothstep(1.5, 1.56, vAthPos.y));   // the head only: the bake smears below the jaw (dark blotches on the throat)
           athCav = mix(1.0, smoothstep(0.2, 1.0, dt.r), 0.85 * uDetailAmt);              // the fine creases
           athBroad = mix(1.0, dt.g, 0.65 * uDetailAmt);                                    // the broad shading
           diffuseColor.rgb *= athCav * mix(1.0, athBroad, 0.5);
@@ -1550,7 +1587,8 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null, detail =
         if (r > 0.55 && r < 1.4 && q.y > -0.8) {
           float face = smoothstep(0.12, 0.42, q.z) * (1.0 - smoothstep(0.36, 0.6, q.y));                     // the face, below the hairline
           float ear = smoothstep(0.84, 0.98, abs(q.x)) * smoothstep(-0.58, -0.38, q.y) * (1.0 - smoothstep(0.08, 0.28, q.y));
-          float cover = max(smoothstep(uScalp.y, uScalp.z, q.y), smoothstep(0.22, 0.42, q.y)) * (1.0 - face) * (1.0 - ear);
+          float jaw = smoothstep(-0.35, -0.05, q.z) * (1.0 - smoothstep(-0.3, -0.05, q.y));   // the jaw and under the chin are never scalp
+          float cover = max(smoothstep(uScalp.y, uScalp.z, q.y), smoothstep(0.22, 0.42, q.y)) * (1.0 - face) * (1.0 - ear) * (1.0 - jaw);
           float grain = 0.72 + 0.28 * fract(sin(dot(floor(vAthPos * 700.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           float wave = uScalp.w > 0.5 ? 0.7 + 0.3 * sin(length(q.xz - vec2(0.0, -0.32)) * 24.0 + q.y * 5.0) : 1.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, uScalpCol * grain * wave, clamp(cover * uScalp.x, 0.0, 0.96));
@@ -1579,7 +1617,7 @@ function athleteSkinMaterial(src, tint, map, eyeCell = 0, extra = null, detail =
         #endif`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= athBroad; reflectedLight.indirectSpecular *= athCav * athBroad;');
   };
-  mat.customProgramCacheKey = () => 'athlete-skin4';
+  mat.customProgramCacheKey = () => 'athlete-skin5';
   return mat;
 }
 // Image-based light: what the players' skin, hair and kit reflect besides the direct lights. A
@@ -1676,9 +1714,11 @@ function headOf(A, skinPos) {
   }
   return { c, r, rx, ry, rzb, rzf };
 }
-// Dreadlocks: about fifty locks from the crown, sides and back (none over the face). Each lies along
-// the curve of his head (just off the scalp) round to the back or side, below the ears, and then
-// hangs under its own weight to about the collar; locks from the front are swept back to the sides.
+// Dreadlocks: about a hundred and sixty locks spread evenly over his whole scalp (crown, hairline, sides and
+// back; none over the face), so no scalp shows between them. Each lies along the curve of his head
+// (just off the scalp, the later ones layered on top) round to the back or side, below the ears, and
+// then hangs under its own weight to about the collar; locks from the hairline are swept back over
+// the top. Each lock carries its own shade (vertex colour) and a twisted rope (its uv: along, around).
 // Skinned to his head bone. Lengths and the spread are fixed per player.
 const DREAD_GEO = new Map();
 function dreadsGeometry(head, seed) {
@@ -1688,33 +1728,66 @@ function dreadsGeometry(head, seed) {
   const dirOf = (phi, th) => new THREE.Vector3(Math.sin(phi) * Math.sin(th), Math.cos(phi), Math.sin(phi) * Math.cos(th));
   // A point just off his skull in direction d (unit): the ellipsoid of his own head, lifted by `lift`.
   const onSkull = (d, lift) => new THREE.Vector3(c.x + d.x * (head.rx + lift), c.y + d.y * (d.y > 0 ? head.ry + lift : head.ry * 0.85 + lift), c.z + d.z * (d.z < 0 ? head.rzb + lift : head.rzf * 0.75 + lift));
-  const c = head.c, pos = [], nrm = [], ind = [];
-  for (let k = 0; k < 60; k++) {
-    const phi0 = Math.acos(1 - rnd() * 1.25), th0 = rnd() * Math.PI * 2;         // from the crown to the nape
-    const n0 = dirOf(phi0, th0);
-    if (n0.z > 0.35 && n0.y < 0.8) continue;                                       // the face and forehead stay clear
-    if (pos.length > 0 && ind.length / 3 > 4200) break;
-    // Where it leaves the head: below the ear line, at the side or back (front locks swept back).
-    const front = Math.max(0, Math.cos(th0)), thT = th0 + (Math.sin(th0) >= 0 ? 1 : -1) * front * 1.2;
-    const phiT = Math.max(phi0 + 0.15, 1.7 + rnd() * 0.25), n1 = dirOf(phiT, thT);
+  const c = head.c, pos = [], nrm = [], uvs = [], col = [], ind = [];
+  const N = 230, roots = [];
+  for (let k = 0; k < N; k++) {                                                    // an even spread (a Fibonacci sphere)
+    const y = 1 - (k + 0.5) / N * 2, phi = Math.acos(y), th = k * 2.39996323 + rnd() * 0.25;
+    if (phi > 1.6) continue;                                                        // only the scalp, down to about the ear line
+    const n = dirOf(phi, th);
+    if (n.z > 0.5 && n.y < 0.55) continue;                                          // the face and forehead stay clear
+    roots.push([phi, th]);
+  }
+  roots.forEach(([phi0, th0], k) => {
+    // Where it leaves the head: below the ear line. Hairline locks go straight back over the crown
+    // (a negative polar angle is the far side of the head), so there is no parting; locks from the
+    // temples sweep back towards the sides; the rest fall the way they grow.
+    const s = Math.sin(th0) >= 0 ? 1 : -1, front = Math.cos(th0);
+    const over = front > 0.55 && phi0 < 1.15;
+    const thT = over ? th0 + (rnd() - 0.5) * 0.5 : th0 + s * Math.max(0, front) * (1.1 + rnd() * 0.3);
+    const phiT = over ? -(1.62 + rnd() * 0.25) : Math.max(phi0 + 0.2, 1.72 + rnd() * 0.22);
+    const lift = 0.006 + (k / roots.length) * 0.008 + rnd() * 0.002;               // later locks lie on top of earlier ones
     const pts = [];
-    for (let j = 0; j <= 5; j++) {
-      const t = j / 5, d = new THREE.Vector3().copy(n0).lerp(n1, t).normalize();
-      pts.push(onSkull(d, 0.006 + 0.008 * Math.sin(t * Math.PI) + 0.006 * t));
+    for (let j = 0; j <= 8; j++) {
+      const t = j / 8;
+      pts.push(onSkull(dirOf(phi0 + (phiT - phi0) * t, th0 + (thT - th0) * t), lift + 0.006 * Math.sin(t * Math.PI) - (j === 0 ? 0.012 : 0)));   // the root buried in the scalp, not a blunt end
     }
-    const last = pts[pts.length - 1], hang = 0.05 + rnd() * 0.13, out = n1.clone(); out.y = 0; out.normalize();
-    pts.push(last.clone().addScaledVector(out, 0.01).add(new THREE.Vector3(0, -hang * 0.5, -0.006)));
-    pts.push(last.clone().addScaledVector(out, 0.016).add(new THREE.Vector3(0, -hang, -0.012)));
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0095 + rnd() * 0.003, 5, false);
-    const base = pos.length / 3;
+    const last = pts[pts.length - 1], hang = 0.07 + rnd() * 0.11, out = last.clone().sub(c); out.y = 0; out.normalize();
+    pts.push(last.clone().addScaledVector(out, 0.008).add(new THREE.Vector3(0, -hang * 0.5, -0.004)));
+    pts.push(last.clone().addScaledVector(out, 0.013).add(new THREE.Vector3((rnd() - 0.5) * 0.01, -hang, -0.01)));
+    const r = 0.0062 + rnd() * 0.003;
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, r, 5, false);
+    const base = pos.length / 3, shade = 0.78 + rnd() * 0.36, twist = rnd();
     pos.push(...tube.attributes.position.array); nrm.push(...tube.attributes.normal.array);
+    const uv = tube.attributes.uv.array;
+    for (let i = 0; i < uv.length; i += 2) { uvs.push(uv[i] * 26 + twist, uv[i + 1]); col.push(shade, shade, shade); }
     for (const i of tube.index.array) ind.push(i + base);
     tube.dispose();
-  }
+  });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(ind);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('dreadUv', new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ind);
   DREAD_GEO.set(key, g);
   return g;
+}
+// The dreadlocks' material: each lock in its own shade of his hair colour, a rope of twisted hair
+// (diagonal grooves round it, darker in the grooves) with a little fuzz, soft and matte.
+function dreadsMaterial(hairCol) {
+  return athleteFlat('dreads2:' + hairCol.getHexString(), () => {
+    const c = hairCol.clone(), hsl = {}; c.getHSL(hsl);
+    if (hsl.l < 0.1) c.lerp(new THREE.Color('#2a1e16'), 0.3);
+    const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, vertexColors: true, envMapIntensity: 0.3 });
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dreadUv; varying vec2 vDreadUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDreadUv = dreadUv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vDreadUv; float dHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { float tw = sin((vDreadUv.x + vDreadUv.y * 2.0) * 6.2832);            // a twisted rope
+            float fuzz = dHash(floor(vDreadUv * vec2(40.0, 24.0)));
+            diffuseColor.rgb *= (0.7 + 0.3 * smoothstep(-0.6, 0.8, tw)) * (0.9 + 0.2 * fuzz); }`);
+    };
+    m.customProgramCacheKey = () => 'athlete-dreads';
+    return m;
+  });
 }
 // The captain's armband: a band round his left upper arm, fitted to his own arm's thickness.
 function armbandGeometry(A, skinPos, colour) {
@@ -1735,19 +1808,39 @@ function armbandGeometry(A, skinPos, colour) {
 // Boots: his own colour (from the Player Studio), or one fixed per player from a boot-room palette.
 const BOOT_PAL = ['#14171c', '#14171c', '#f4f4f4', '#f4f4f4', '#ff5a1f', '#2b7bff', '#ffd400', '#ff3d7f', '#21d07a', '#d8261d', '#9fe03c', '#7a4dff'];
 const bootColourFor = lk => BOOT_PAL[hash32((lk && lk.faceSeed != null ? lk.faceSeed : 3) * 13 + 5) % BOOT_PAL.length];
-// A fade on the hair itself: the sides and back are cut away below the fade line (the front stays).
-function fadeHairMaterial(mat, head, fade) {
-  const U = { uHead: { value: head.c.clone() }, uHeadR: { value: head.r }, uFade: { value: new THREE.Vector2(fade[0], fade[1]) } };
+// His hair, read as hair and not a moulded helmet: fine strands that run from his crown down and
+// round his head (bind pose, so they move with him), each a little lighter or darker, darker at the
+// roots, and a soft satin sheen in place of plastic gloss. Black hair is lifted a touch towards a
+// very dark brown so the strands catch the light. With a fade, the sides and back are cut away below
+// the fade line (the front stays).
+function athleteHairMaterial(mat, head, fade) {
+  const U = { uHead: { value: head.c.clone() }, uHeadR: { value: head.r }, uFade: { value: fade ? new THREE.Vector3(fade[0], fade[1], 1) : new THREE.Vector3(0, 0, 0) } };
+  const hsl = {}; mat.color.getHSL(hsl);
+  if (hsl.l < 0.1) mat.color.lerp(new THREE.Color('#241a14'), 0.2);
+  mat.roughness = 0.78; mat.metalness = 0; mat.envMapIntensity = hsl.l < 0.1 ? 0.22 : 0.4;   // dark hair: no grey sheen
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHairPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHairPos = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHairPos;\nuniform vec3 uHead;\nuniform float uHeadR;\nuniform vec2 uFade;')
-      .replace('#include <alphatest_fragment>', `vec3 hq = (vHairPos - uHead) / uHeadR;
-        diffuseColor.a *= max(smoothstep(uFade.x, uFade.y, hq.y), smoothstep(0.25, 0.5, hq.z) * smoothstep(0.1, 0.3, hq.y));
-        #include <alphatest_fragment>`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vHairPos; uniform vec3 uHead; uniform float uHeadR; uniform vec3 uFade; float hairStrand = 0.5;
+        float hHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float hNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hHash(i), hHash(i + vec2(1, 0)), f.x), mix(hHash(i + vec2(0, 1)), hHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 hq = (vHairPos - uHead) / uHeadR; float r = length(hq);
+          vec3 d = hq / max(r, 1e-4);
+          float az = atan(d.x, d.z), el = acos(clamp(d.y, -1.0, 1.0));
+          // strands: fine across (azimuth), long along (from crown down), in two layers
+          hairStrand = hNoise(vec2(az * 70.0, el * 5.0)) * 0.65 + hNoise(vec2(az * 190.0 + 3.1, el * 11.0)) * 0.35;
+          float clump = hNoise(vec2(az * 9.0, el * 2.5));
+          float root = smoothstep(0.8, 0.98, r);                       // close to the scalp: darker
+          diffuseColor.rgb *= mix(0.62, 1.0, root) * (0.72 + 0.5 * hairStrand) * (0.9 + 0.2 * clump);
+          if (uFade.z > 0.5) diffuseColor.a *= max(smoothstep(uFade.x, uFade.y, hq.y), smoothstep(0.25, 0.5, hq.z) * smoothstep(0.1, 0.3, hq.y)); }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + (0.5 - hairStrand) * 0.3, 0.45, 0.95);`);
   };
-  mat.customProgramCacheKey = () => 'hair-fade';
-  mat.transparent = mat.transparent || mat.alphaTest === 0;
+  mat.customProgramCacheKey = () => 'athlete-hair' + (fade ? '-fade' : '');
+  if (fade) mat.transparent = mat.transparent || mat.alphaTest === 0;
   return mat;
 }
 
@@ -1807,7 +1900,7 @@ function makeAthlete(F, A, hairSet, geo, m) {
       }
       const mat = hm.material.clone(); mat.color.copy(hairCol);
       if (mat.alphaTest > 0) mat.alphaToCoverage = true;
-      if (rec.scalp && rec.scalp.fade) fadeHairMaterial(mat, headOf(A, skinPos), rec.scalp.fade);    // a fade: short on top, cut away down the sides
+      athleteHairMaterial(mat, headOf(A, skinPos), rec.scalp && rec.scalp.fade);    // strands, roots and a satin sheen; a fade cut away down the sides
       const mesh = new THREE.SkinnedMesh(gm2, mat);
       mesh.frustumCulled = false; mesh.castShadow = !mat.transparent; mesh.userData.part = 'hairstyle';
       if (mat.transparent) { mat.depthWrite = false; mesh.renderOrder = 2; }
@@ -1819,7 +1912,7 @@ function makeAthlete(F, A, hairSet, geo, m) {
   };
   // Dreadlocks (built, not loaded) and the captain's armband, both skinned to his own skeleton.
   if (rec.dreads && skinMesh) {
-    const dm = boneSkinned(dreadsGeometry(headOf(A, skinPos), lk && lk.faceSeed != null ? lk.faceSeed : 1).clone(), athleteFlat('dreads:' + hairCol.getHexString(), () => new THREE.MeshStandardMaterial({ color: hairCol.clone().multiplyScalar(0.9), roughness: 0.88 })), skel, skinMesh, 'head');
+    const dm = boneSkinned(dreadsGeometry(headOf(A, skinPos), lk && lk.faceSeed != null ? lk.faceSeed : 1).clone(), dreadsMaterial(hairCol), skel, skinMesh, 'head');
     dm.castShadow = true; dm.userData.part = 'dreads';
   }
   if (m.captain && skinMesh) {
@@ -2890,6 +2983,17 @@ async function buildView(container, { homeHue = 210, awayHue = 0, cam = () => 't
       }
       if (Math.abs(camera.fov - wantFov) > 0.01) { camera.fov += (wantFov - camera.fov) * ease(3); camera.updateProjectionMatrix(); }
       if (globalThis.__m3dDebug) globalThis.__m3dCam = { mode, fov: +camera.fov.toFixed(2), want: +wantFov.toFixed(2), aspect: +camera.aspect.toFixed(3), pos: camera.position.toArray().map(x => +x.toFixed(1)), look: look.toArray().map(x => +x.toFixed(1)), dt: +dt.toFixed(3) };   // (a test hook reads the camera)
+      // (A test hook frames one player close up: the evidence that his match model is his own.)
+      if (globalThis.__m3dFocus != null || v.focusHid) {
+        const all = [...players.home, ...players.away].filter(Boolean), id = globalThis.__m3dFocus;
+        for (const p of all) p.visible = id == null || p.userData.pid === id;     // only him in the shot
+        v.focusHid = id != null;
+      }
+      if (globalThis.__m3dFocus != null) {
+        const f = [...players.home, ...players.away].find(p => p && p.userData.pid === globalThis.__m3dFocus), hb = f && f.userData.model && f.userData.model.getObjectByName('head');
+        if (hb) { const h = hb.getWorldPosition(new THREE.Vector3()), fw = new THREE.Vector3(0, 0, 1).applyQuaternion(f.getWorldQuaternion(new THREE.Quaternion())); fw.y = 0; fw.normalize(); fw.applyAxisAngle(new THREE.Vector3(0, 1, 0), globalThis.__m3dFocusYaw || 0);
+          look.copy(h).add(new THREE.Vector3(0, -0.12, 0)); camera.position.copy(h).addScaledVector(fw, 2.4).add(new THREE.Vector3(0, 0.15, 0)); camera.fov = 24; camera.updateProjectionMatrix(); }
+      }
       camera.lookAt(look);
       if (sim.net && v.introT == null) { const age = sim.t - sim.net.t0; if (age < 0.55) { const k = (1 - age / 0.55) * 0.3; camera.position.y += Math.sin(age * 46) * k; camera.position.x += Math.cos(age * 39) * k * 0.6; } }
       if (!globalThis.__noDraw) { if (post && post.on) post.render(); else renderer.render(scene, camera); }   // (a test hook skips the drawing, keeping everything else)
@@ -3524,9 +3628,13 @@ function portraitSkin(fig) {
       const base = m.onBeforeCompile;
       pm.onBeforeCompile = (sh, r) => {
         base.call(m, sh, r);
-        sh.fragmentShader = sh.fragmentShader.replace('if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;', 'if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb * vec3(0.86, 0.84, 0.82);');
+        sh.fragmentShader = sh.fragmentShader.replace('if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb;', 'if (athEye) diffuseColor.rgb = sampledDiffuseColor.rgb * vec3(0.86, 0.84, 0.82);')
+          // A few triangles of the neck join two islands of the skin atlas, so they smear the whole
+          // texture across the throat (dark blotches in a close-up). Where the texture coordinates jump
+          // that far between neighbouring pixels, take plain skin from the base of the neck instead.
+          .replace('vec4 sampledDiffuseColor = texture2D( map, athUv );', 'vec4 sampledDiffuseColor = texture2D( map, athUv ); if (!athEye && max(fwidth(vMapUv.x), fwidth(vMapUv.y)) > 0.012) sampledDiffuseColor = texture2D( map, vec2(0.37, 0.075) );');
       };
-      pm.customProgramCacheKey = () => 'athlete-skin-portrait';
+      pm.customProgramCacheKey = () => 'athlete-skin-portrait2';
       return pm;
     };
     o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);

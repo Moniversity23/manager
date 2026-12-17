@@ -284,7 +284,7 @@ describe('portrait identity and caching (public/portraits.js)', () => {
     const look = mergeForRenderer(p), kit = { shirt: '#c62828', second: '#ffffff' };
     const a = load(), b = load();
     expect(a.keyFor(look, kit, false)).toBe(b.keyFor(look, kit, false));                 // stable across sessions
-    expect(a.keyFor(look, kit, false)).toMatch(/^p4-/);
+    expect(a.keyFor(look, kit, false)).toMatch(/^p5-/);
     expect(load('light').keyFor(look, kit, false)).not.toBe(a.keyFor(look, kit, false));  // the style is part of it
     const other = mergeForRenderer(c.squad[1]);
     expect(a.keyFor(other, kit, false)).not.toBe(a.keyFor(look, kit, false));
