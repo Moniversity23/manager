@@ -45,6 +45,14 @@ through `.github/workflows/pages.yml`).*
 
 ## Completed in this release
 See `docs/INTEGRATION_CHANGELOG.md`. In short:
+* **Round 3 (2026-12-17), photoreal player identity:** see `docs/ROUND3_PLAYER_IDENTITY_REPORT.md`.
+  Strand-shaded hair on every hairstyle (`athleteHairMaterial`), full-scalp dreadlocks
+  (`dreadsGeometry`, `dreadsMaterial`), neck and collar fixes (`closeNeckHoles`; skin detail starts
+  at the head), portrait `VERSION` `p5`, cache v42. Player Studio "Edit his own look here" saves
+  only what changed over a squad player's own look (`studio/js/app.js`: `openOwn`, `saveOwn`;
+  edit `studio/`, the build copies it to `public/studio/`). `__m3dFocus` / `__m3dFocusYaw` are test
+  hooks that frame one player in a match. Offline Cycles reference render of a Studio export:
+  `tools/character-pipeline/blender/render_portrait.py`.
 * **Round 2 (2026-12-17):** view picker under Continue (the way back from Instant result); 3D
   portraits in every view mode with a photo finish, clean collar and lips, restored skin sheen, and
   the MakeHuman text removed from the skin atlases (portrait `VERSION` `p4`); assistant's transfer
@@ -118,6 +126,8 @@ See `docs/INTEGRATION_CHANGELOG.md`. In short:
   * this file.
 
 ## Outstanding
+* Dreadlocks cost about 17,000 triangles per player (a whole athlete is about 20,000); a lighter
+  version for match players far from the camera would help phones.
 * About one header chance in six is still struck with the foot (it starts while the other side has
   the ball). Keepers now throw or roll the ball out after a catch.
 * Photographic (AI-generated) portrait faces: needs an image-generation service and the owner's
