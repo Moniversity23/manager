@@ -221,21 +221,39 @@ async function exportGlb() {
 async function importFile() {
   const f = $('importFile').files[0]; $('importFile').value = '';
   if (!f) return;
+  const note = $('importNote');
+  const say = (html) => { if (note) { note.innerHTML = html; note.hidden = !html; } };
+  say('');
   if (f.size > 8 * 1024 * 1024) return toast('That file is too large (8 MB at most).', true);
   try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const AI = window.GafferAssetImport;
+    let kind = /\.json$/i.test(f.name) ? 'json' : null;
+    if (!kind && AI) {
+      const v = AI.validate(f.name, bytes);
+      if (!v.ok) { say(`<b>Not imported.</b> ${esc(v.errors.join(' '))} His current look is unchanged.`); return toast(`Import refused: ${v.errors[0]}`, true); }
+      kind = v.kind;
+      const warn = v.warnings.length ? ` <span class="muted">${esc(v.warnings.join(' '))}</span>` : '';
+      if (kind === 'png' || kind === 'jpeg') {
+        const url = URL.createObjectURL(new Blob([bytes], { type: kind === 'png' ? 'image/png' : 'image/jpeg' }));
+        say(`<img src="${url}" alt="Reference photo" class="ref-photo"><br>Reference photo checked (${v.width}×${v.height}). Photos are kept as a reference only: a face is built from a photo with the identity pipeline, not in the browser.${warn}`);
+        return toast('Reference photo checked. His look is unchanged.');
+      }
+      if (kind === 'gltf') { say(`glTF checked. ${esc(AI.describe(v))} Only Studio .glb exports change a look, so his look is unchanged.${warn}`); return toast('glTF checked. His look is unchanged.'); }
+    } else if (!kind) kind = /\.glb$/i.test(f.name) ? 'glb' : 'json';
     let asset;
-    if (/\.glb$/i.test(f.name)) {
-      const r = await readStudioGLB(await f.arrayBuffer());
-      if (!r.profile) return toast('That .glb has no Player Studio profile inside (only Studio exports can be imported).', true);
+    if (kind === 'glb') {
+      const r = await readStudioGLB(bytes.buffer);
+      if (!r.profile) { say('That .glb is a valid model but has no Player Studio profile inside, so his look is unchanged.'); return toast('That .glb has no Player Studio profile inside (only Studio exports can be imported).', true); }
       asset = { name: r.profile.name || f.name.replace(/\.glb$/i, ''), profile: r.profile };
     } else {
-      const j = JSON.parse(await f.text());
+      const j = JSON.parse(new TextDecoder().decode(bytes));
       asset = j.profile ? { name: j.name, profile: j.profile } : { name: f.name.replace(/\.json$/i, ''), profile: j };
     }
     const res = await api('/api/studio/import', 'POST', { asset });
-    if (!res.ok) return toast(`Import refused: ${res.error}`, true);
+    if (!res.ok) { say(`<b>Not imported.</b> ${esc(res.error || '')} His current look is unchanged.`); return toast(`Import refused: ${res.error}`, true); }
     snapshot(); setProfile(res.asset.profile, res.asset.name, res.asset.assetId); refreshLibrary(); toast(`${res.asset.name} imported.`);
-  } catch (e) { toast(`Not a valid character file (${e.message}).`, true); }
+  } catch (e) { say('<b>Not imported.</b> The file could not be read. His current look is unchanged.'); toast(`Not a valid character file (${e.message}).`, true); }
 }
 
 // ── career: assign to a player, club kits ──
