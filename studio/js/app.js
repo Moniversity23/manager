@@ -231,7 +231,7 @@ async function importFile() {
     let kind = /\.json$/i.test(f.name) ? 'json' : null;
     if (!kind && AI) {
       const v = AI.validate(f.name, bytes);
-      if (!v.ok) { say(`<b>Not imported.</b> ${esc(v.errors.join(' '))} His current look is unchanged.`); return toast(`Import refused: ${v.errors[0]}`, true); }
+      if (!v.ok) { const why = v.errors.join('; '); say(`<b>Not imported.</b> ${esc(why[0].toUpperCase() + why.slice(1))}. His current look is unchanged.`); return toast(`Import refused: ${v.errors[0]}`, true); }
       kind = v.kind;
       const warn = v.warnings.length ? ` <span class="muted">${esc(v.warnings.join(' '))}</span>` : '';
       if (kind === 'png' || kind === 'jpeg') {
