@@ -36,6 +36,7 @@ const LOOK = require('./look');
 const ATTR = require('./attributes');
 const { mergeForRenderer } = require('./studio/appearanceService');
 const KITS = require('./studio/kits');
+const IDENTITY = require('./identity');
 const REGIONAL = require('./engine/regionalEngine');
 const ACAD = require('./engine/academyEngine');
 const EV = require('./engine/events');
@@ -233,6 +234,7 @@ class GameWorld {
     const setupList = GameWorld.setupClubs()[country].clubs;
     const clubIdx = opts.mode === 'create' ? -1 : setupList.indexOf(selected.name);
     this.manager.careerId = `${this.seed}:${country}:${selected.id}`;
+    IDENTITY.ensurePrototype(this);      // the photographic prototype player (view only; no random numbers)
     this.manager.challengeCode = CH.encodeCode(this.seed, countryIdx, clubIdx >= 0 ? clubIdx : null);
     this.manager.startClub = selected.name;
   }
@@ -2694,6 +2696,7 @@ class GameWorld {
     if (!w.manager.careerId) w.manager.careerId = `${w.seed}:${w.club().country}:${w.club().id}`;
     for (const c of w.clubs) if (!c.finance.period) FIN.openPeriod(c, w.season, w.currentWeek + 1, w._detailed(c));
     w._repairSponsorship();
+    IDENTITY.ensurePrototype(w);         // careers from before Round 4 get the prototype too (once; nothing else changes)
     return w;
   }
 

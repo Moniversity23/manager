@@ -9,7 +9,7 @@
 // shared by every element showing the same player. Off when the close-up bodies are switched off
 // (Settings), without WebGL, or with the classic figures; the drawn portrait then stays.
 (function () {
-  const VERSION = 'p5';                    // bump when the portrait's framing or lighting changes (p2: 2026-12-02 studio headshot; p3: 2026-12-17 baked skin depth; p4: 2026-12-17 photo finish, clean neck, clear lips; p5: 2026-12-17 hair strands, full dreadlocks, closed collar)
+  const VERSION = 'p6';                    // bump when the portrait's framing or lighting changes (p2: 2026-12-02 studio headshot; p3: 2026-12-17 baked skin depth; p4: 2026-12-17 photo finish, clean neck, clear lips; p5: 2026-12-17 hair strands, full dreadlocks, closed collar; p6: 2026-12-17 photographic identities)
   const DB = 'gaffer-portraits', STORE = 'img', KEEP = 800;
   const want = new Map();                  // key → { look, kit, gk } for the portraits on screen
   const urls = new Map();                  // key → object URL, made this session
@@ -69,6 +69,12 @@
         if (saved && saved.blob) { urls.set(k, URL.createObjectURL(saved.blob)); show(k); continue; }
         const w = want.get(k); if (!w) continue;
         await idle();
+        // A photographic identity (src/identity): his own photo, in his club's shirt. If it cannot be
+        // loaded he gets the 3D render below, as every other player does.
+        if (w.look && w.look.identity && w.look.identity.portrait) {
+          const blob = await photoPortrait(w.look.identity, w.kit, w.gk).catch(e => { console.warn('identity portrait unavailable', e && e.message); return null; });
+          if (blob) { urls.set(k, URL.createObjectURL(blob)); show(k); idbPut(k, blob); continue; }
+        }
         try {
           mod = mod || await import('./match3d.js');
           const blob = await mod.renderPortrait(w.look, { kit: w.kit, gk: w.gk, style: w.style });
@@ -77,6 +83,36 @@
         } catch (e) { failed++; console.warn('portrait unavailable', e && e.message); }
       }
     } finally { busy = false; }
+  }
+  // The identity's portrait photo with the shirt recoloured to his club's (the shading of the cloth
+  // kept): the photo's shirt is masked by a grey map made with it (shirtMask).
+  const pageBase = () => new URL('.', (typeof document !== 'undefined' && document && document.baseURI) || location.href);
+  async function loadBitmap(path) {
+    const r = await fetch(new URL(path, pageBase())); if (!r.ok) throw new Error('missing ' + path);
+    return createImageBitmap(await r.blob());
+  }
+  async function photoPortrait(id, kit, gk, size = 256) {
+    const img = await loadBitmap(id.portrait);
+    const mask = id.shirtMask ? await loadBitmap(id.shirtMask).catch(() => null) : null;
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, size, size);
+    const col = (gk ? (kit && kit.gk) || '#f2d21f' : (kit && kit.shirt)) || null;
+    if (mask && col && /^#[0-9a-f]{6}$/i.test(col)) {
+      const mc = document.createElement('canvas'); mc.width = mc.height = size;
+      const mg = mc.getContext('2d', { willReadFrequently: true }); mg.drawImage(mask, 0, 0, size, size);
+      const P = g.getImageData(0, 0, size, size), M = mg.getImageData(0, 0, size, size).data, d = P.data;
+      const tr = parseInt(col.slice(1, 3), 16) / 255, tg = parseInt(col.slice(3, 5), 16) / 255, tb = parseInt(col.slice(5, 7), 16) / 255;
+      let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (M[i] > 200) { sum += (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255; n++; }
+      const mean = n ? sum / n : 0.5;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = M[i] / 255; if (a <= 0) continue;
+        const l = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255 / mean * 0.92;
+        d[i] = d[i] * (1 - a) + Math.min(255, tr * l * 255) * a; d[i + 1] = d[i + 1] * (1 - a) + Math.min(255, tg * l * 255) * a; d[i + 2] = d[i + 2] * (1 - a) + Math.min(255, tb * l * 255) * a;
+      }
+      g.putImageData(P, 0, 0);
+    }
+    return new Promise(res => c.toBlob(b => res(b), 'image/webp', 0.9));
   }
   const idle = () => new Promise(r => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 30)));
 

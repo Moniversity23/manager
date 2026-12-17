@@ -1440,6 +1440,7 @@ const ATH_SCALP = {
   waves: { amt: 0.95, lo: -0.62, hi: -0.3, waves: 1 }, dreads: { amt: 0.9, lo: -0.7, hi: -0.4 }, curls: { amt: 0.85, lo: -0.45, hi: -0.1, fade: [-0.36, -0.02] },
 };
 const ATH_BEARD = { stubble: 'stubble', goatee: 'goatee', full: 'full', moustache: 'mustache', 'chin strap': 'short' };
+const ATH_BODY_TARGETS = new Set(['muscular', 'lean', 'heavy', 'slim']);
 export function athleteRecipe(lk) {
   const f = faceOf(lk), b = bodyOf(lk), W = {};
   const seed = lk ? (lk.faceSeed ?? ((lk.skin || 0) * 131 + (lk.head || 0) * 37 + (lk.eyes || 0) * 11 + (lk.brows || 0) * 7 + (lk.build || 0) * 3 + (lk.heightCm || 180))) : 1;
@@ -1476,6 +1477,10 @@ export function athleteRecipe(lk) {
   const age = lk && lk.age;
   if (age > 25) add('older', Math.min(1, (age - 25) / 12) * 0.9);
   if (age && age < 21) add('younger', Math.min(1, (21 - age) / 4) * 0.8);
+  // A photographic identity (src/identity): the head fitted to his photo replaces the face part (his
+  // build stays his own).
+  const idm = lk && lk.identity && lk.identity.morphs;
+  if (idm && typeof idm === 'object') { for (const k in W) if (!ATH_BODY_TARGETS.has(k)) delete W[k]; for (const k in idm) if (typeof idm[k] === 'number' && idm[k] > 0) W[k] = Math.min(1.35, idm[k]); }
   for (const k in W) W[k] = Math.min(1.35, +W[k].toFixed(3));
   const style = lk ? lk.hairStyle : 'crop';
   const styles = ATH_HAIRSTYLE[style] || ATH_HAIRSTYLE.crop;
@@ -1483,7 +1488,8 @@ export function athleteRecipe(lk) {
   const len = { afro: 1.35, mohawk: 0.4, curls: 0.72, lowFade: 0.85, highFade: 0.85 }[style] || 1;
   // A fade is a low or a high one (fixed per player, like the rest of his face).
   const scalpKey = style === 'fade' ? (R[9] < 0.5 ? 'lowFade' : 'highFade') : style;
-  return { w: W, hair: styles.length ? styles[Math.floor(R[8] * styles.length)] : null, beard: ATH_BEARD[lk && lk.beardStyle] || null, len, scalp: ATH_SCALP[scalpKey] || null, dreads: style === 'dreads', style: scalpKey };
+  const onTex = !!(idm && lk.identity.hairOnTexture);                       // his cut is in his face texture: no painted scalp over it
+  return { w: W, hair: onTex ? null : styles.length ? styles[Math.floor(R[8] * styles.length)] : null, beard: ATH_BEARD[lk && lk.beardStyle] || null, len, scalp: ATH_SCALP[scalpKey] || null, paintScalp: !onTex, dreads: style === 'dreads', style: scalpKey, identity: idm ? lk.identity.pack : null };
 }
 // His own positions and normals: the base's plus each target's deltas times his weight (null when
 // none of his targets moves this part).
@@ -1504,6 +1510,20 @@ function bakeAthlete(gm, w) {
 // young, or middle-aged from 31), multiplied from that skin's own average to his exact tone. The
 // eyes share the texture (its bottom strip holds four, one per eye colour of the looks).
 function athleteSkinGroup(lk) {
+  const id = lk && lk.identity;
+  if (id && id.pack && id.face && !ATH_ID_FAILED.has(id.pack)) return 'id:' + id.pack;
+  return athleteStockGroup(lk);
+}
+// A photographic identity's face texture (the athlete's skin atlas, already his tone: not tinted). If
+// it cannot load he is drawn with the stock skin of his look instead.
+const ATH_ID_FAILED = new Set();
+function athleteIdentitySkin(A, lk) {
+  const id = lk && lk.identity; if (!id || !id.face) return;
+  const g = 'id:' + id.pack; if (A.skins[g]) return;
+  const file = (A.lod === 'match' ? id.face.match : id.face.full) || id.face.full;
+  A.skins[g] = { url: new URL('../../' + file, ATH_URL).href, avg: id.tone || '#5f3921', identity: id.pack };
+}
+function athleteStockGroup(lk) {
   const sk = lk && lk.skin != null ? lk.skin : 2;
   const her = lk && (lk.heritage === 'east-asian' || lk.baseBody === 'm-asian') ? 'asian' : sk >= 4 ? 'african' : 'caucasian';
   return `${lk && lk.age >= 31 ? 'middleage' : 'young'}_${her}`;
@@ -1512,8 +1532,8 @@ const ATH_SKINS = new Map();
 function athleteSkinTexture(A, group) {
   const e = A.skins[group]; if (!e) return Promise.resolve(null);
   const key = A.lod + ':' + group;
-  if (!ATH_SKINS.has(key)) ATH_SKINS.set(key, new THREE.TextureLoader().loadAsync(ATH_URL + e.file).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; A.skinTex[group] = t; return t; })
-    .catch(err => { ATH_SKINS.delete(key); console.warn('Skin unavailable:', group, err && err.message); return null; }));
+  if (!ATH_SKINS.has(key)) ATH_SKINS.set(key, new THREE.TextureLoader().loadAsync(e.url || ATH_URL + e.file).then(t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; A.skinTex[group] = t; return t; })
+    .catch(err => { ATH_SKINS.delete(key); if (e.identity) ATH_ID_FAILED.add(e.identity); console.warn('Skin unavailable:', group, err && err.message); return null; }));
   return ATH_SKINS.get(key);
 }
 // The depth of his skin: occlusion baked in Blender from the base mesh (tools/character-pipeline/blender):
@@ -1529,6 +1549,7 @@ function athleteDetailTexture(A) {
   return ATH_DETAIL.get(A.lod);
 }
 function athleteSkinTint(A, skinIndex, group) {
+  if (group && group.startsWith('id:')) return new THREE.Color(1, 1, 1);
   const want = new THREE.Color(ATH_SKIN[skinIndex] || ATH_SKIN[2]), have = new THREE.Color((group && A.skins[group] && A.skinTex[group] && A.skins[group].avg) || A.skin);
   const r = (a, b) => Math.max(0.12, Math.min(3, a / Math.max(0.005, b)));
   return new THREE.Color(r(want.r, have.r), r(want.g, have.g), r(want.b, have.b));
@@ -1856,12 +1877,13 @@ function makeAthlete(F, A, hairSet, geo, m) {
   holder.add(model);
   const kc = m.kitColours || { shirt: '#c62828', second: '#ffffff', shorts: '#ffffff', socks: '#c62828', pattern: 0 };
   const hairCol = new THREE.Color(HAIR_PAL[lk ? lk.hairCol : 0] || HAIR_PAL[0]).lerp(new THREE.Color('#b8b4ae'), lk ? lk.grey || 0 : 0);
+  athleteIdentitySkin(A, lk);
   const group = athleteSkinGroup(lk), tint = athleteSkinTint(A, lk ? lk.skin : 2, group), eyeCell = lk ? Math.max(0, Math.min(3, lk.eyes || 0)) : 0;
   const meshes = []; model.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   let skel = null, skinMesh = null, skinPos = null, kitMat = null;
   // On his skin: the scalp his hairstyle covers, and long sleeves or gloves (see athleteSkinMaterial).
   const J = athleteJoints(A);
-  const skinExtra = { head: A.head, headR: A.headR, scalpCol: hairCol.clone().multiplyScalar(0.8), scalp: rec.scalp, arms: [J.upperarm_l, J.hand_l, J.upperarm_r, J.hand_r], sleeve: m.sleeves || null, glove: m.handGloves || null };
+  const skinExtra = { head: A.head, headR: A.headR, scalpCol: hairCol.clone().multiplyScalar(0.8), scalp: rec.paintScalp === false ? null : rec.scalp, arms: [J.upperarm_l, J.hand_l, J.upperarm_r, J.hand_r], sleeve: m.sleeves || null, glove: m.handGloves || null };
   for (const o of meshes) {
     const part = o.userData.part;
     if ((part.startsWith('beard-') && part !== 'beard-' + rec.beard) || (part === 'gloves' && !m.gk)) { o.removeFromParent(); continue; }
@@ -1871,10 +1893,21 @@ function makeAthlete(F, A, hairSet, geo, m) {
     o.frustumCulled = false; o.castShadow = true;
     if (part === 'skin') {
       skinMesh = o; skinPos = baked ? baked.pos : null;
-      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell, skinExtra, A.detailTex || null);
-      if (!A.detailTex && A.index.detail) { const mat = o.material; athleteDetailTexture(A).then(t => { if (t) { mat.userData.skinU.uDetail.value = t; mat.userData.skinU.uDetailAmt.value = 1; } }); }
+      const photo = !!rec.identity;                                      // a photographic face has its own depth: no baked shading over it
+      o.material = athleteSkinMaterial(o.material, tint, A.skinTex[group], eyeCell, skinExtra, photo ? null : A.detailTex || null);
+      if (photo) { o.material.roughness = 0.74; o.material.envMapIntensity = 0.55; }   // the photo has its own highlights: less sheen over them
+      if (!photo && !A.detailTex && A.index.detail) { const mat = o.material; athleteDetailTexture(A).then(t => { if (t) { mat.userData.skinU.uDetail.value = t; mat.userData.skinU.uDetailAmt.value = 1; } }); }
       // His own skin, as soon as it has loaded (the base's own skin is used until then).
-      if (!A.skinTex[group] && A.skins[group]) { const mat = o.material; athleteSkinTexture(A, group).then(t => { if (!t) return; mat.map = t; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, group)); }); }
+      if (!A.skinTex[group] && A.skins[group]) {
+        const mat = o.material;
+        if (group.startsWith('id:')) { const sg = athleteStockGroup(lk); if (A.skinTex[sg]) mat.map = A.skinTex[sg]; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, sg)); }   // his stock skin until his own face arrives
+        athleteSkinTexture(A, group).then(t => {
+          if (t) { mat.map = t; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, group)); return; }
+          if (!group.startsWith('id:')) return;
+          const sg = athleteStockGroup(lk);                              // the identity's face is missing: his stock skin
+          athleteSkinTexture(A, sg).then(t2 => { if (t2) mat.map = t2; mat.color.copy(athleteSkinTint(A, lk ? lk.skin : 2, sg)); });
+        });
+      }
     }
     else if (part.startsWith('beard-')) { o.material = athleteBeardMaterial(o.material, hairCol, part === 'beard-stubble'); o.renderOrder = 2; o.castShadow = false; }
     else if (part === 'hair') { o.material = o.material.clone(); o.material.color.copy(hairCol); if (o.material.transparent) { o.material.depthWrite = false; o.renderOrder = 2; o.castShadow = false; } }
@@ -1970,7 +2003,8 @@ export async function loadAthleteSet(looks = [], timeoutMs = 15000, lod = 'full'
     const run = (async () => {
       const A = await athleteBase(lod);
       const styles = [...new Set(looks.map(lk => athleteRecipe(lk).hair).filter(Boolean))];
-      const groups = [...new Set((looks.length ? looks : [null]).map(athleteSkinGroup))];
+      for (const lk of looks) athleteIdentitySkin(A, lk);
+      const groups = [...new Set((looks.length ? looks : [null]).flatMap(lk => { const g = athleteSkinGroup(lk); return g.startsWith('id:') ? [g, athleteStockGroup(lk)] : [g]; }))];
       const [got] = await Promise.all([Promise.allSettled(styles.map(s => athleteHair(A, s))), Promise.allSettled(groups.map(g => athleteSkinTexture(A, g))), athleteDetailTexture(A)]);
       const hair = {}; for (const r of got) if (r.status === 'fulfilled') hair[r.value.style] = r.value;
       return { A, hair };

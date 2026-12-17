@@ -4,6 +4,7 @@
 // valid Player Studio profile overrides the fields it sets. A missing, corrupt or unsupported
 // profile simply gives the legacy look — it can never break a match or change the player.
 const LOOK = require('../look');
+const IDENTITY = require('../identity');
 const { studioToLook } = require('../../public/appearance.js');
 
 function legacyLook(player) {
@@ -13,6 +14,12 @@ function legacyLook(player) {
 // Heritage hint for the close-up body (public/match3d.js chooseBody); the look itself is unchanged.
 const EAST_ASIA = new Set(['Japan', 'South Korea', 'Korea Republic', 'China']);
 function mergeForRenderer(player) {
+  const look = baseLook(player);
+  // A photographic identity (src/identity) comes last: the same face, skin and hair everywhere.
+  const id = IDENTITY.lookFields(player);
+  return id ? { ...look, ...id } : look;
+}
+function baseLook(player) {
   const legacy = { ...legacyLook(player), faceSeed: player.id, ...(EAST_ASIA.has(player.nation) ? { heritage: 'east-asian' } : {}) };      // a face of his own, the same every match
   const studio = player.studioProfile;
   if (!studio || typeof studio !== 'object' || studio.schemaVersion !== 1 || !studio.appearance || typeof studio.appearance !== 'object') return legacy;
