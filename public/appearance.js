@@ -62,7 +62,32 @@
     return out;
   }
 
-  const api = { studioToLook, SKIN, HAIR, HAIR_COL, EYES, BEARD, FACE_SHAPES };
+  // The weight that keeps his build exactly as it is when only his height and weight are given
+  // (studioToLook reads build from weight for height when muscularity is not set).
+  function weightForBuild(build, heightCm) {
+    const m = Math.max(0, Math.min(15, build ?? 7)) / 15, h = (heightCm || 180) / 100;
+    return Math.max(45, Math.min(140, Math.round((20 + 7 * m) * h * h)));
+  }
+  // A squad player's own look → the Studio's controls, for showing them (nearest choice for each).
+  // Only the fields the user then changes are saved over his own look, so nothing he does not touch
+  // moves (see the Player Studio's "Edit his own look").
+  function lookToStudio(lk) {
+    const inv = (m, v, d) => { for (const [k, x] of Object.entries(m)) if (x === v) return k; return d; };
+    const a = {};
+    a.skinTone = inv(SKIN, lk.skin ?? 2, 'medium');
+    a.hairStyle = inv(HAIR, lk.hairStyle, 'crop');
+    a.hairColour = (lk.grey || 0) >= 0.5 ? 'grey' : inv(HAIR_COL, lk.hairCol ?? 0, 'black');
+    a.eyeColour = inv(EYES, lk.eyes ?? 0, 'brown');
+    a.beardStyle = inv(BEARD, lk.beardStyle || 'none', 'none');
+    a.eyebrowShape = ({ 0: 'arched', 1: 'natural', 2: 'natural', 3: 'thick' })[lk.brows ?? 1] || 'natural';
+    a.heightCm = Math.round(lk.heightCm || 180);
+    a.weightKg = weightForBuild(lk.build, a.heightCm);
+    a.muscularity = +((lk.build ?? 7) / 15).toFixed(2);
+    if (lk.face && FACE_SHAPES.includes(lk.face.shape)) a.faceShape = lk.face.shape;
+    return a;
+  }
+
+  const api = { studioToLook, lookToStudio, weightForBuild, SKIN, HAIR, HAIR_COL, EYES, BEARD, FACE_SHAPES };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.GafferAppearance = api;
 })(typeof self !== 'undefined' ? self : this);

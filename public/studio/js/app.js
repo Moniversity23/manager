@@ -36,10 +36,24 @@ async function api(path, method = 'GET', body) {
 // ── state ──
 let view = null, profile = null, assetId = null, name = 'New Footballer', history = [], future = [];
 let kits = null, kitSlot = 'home', clubInfo = null;
+// "Edit his own look": a squad player opened over his own look. Only the controls the user changes are
+// saved over it (with his identity, his height and a weight that keeps his build), so a player opened
+// and saved without a change looks exactly as he did (test/studio-own-look.test.js).
+let own = null;   // { playerId, base, edited: Set }
+const IDENTITY = ['age', 'position', 'nationality'];
+function ownAppearance() {
+  const a = profile.appearance, out = {};
+  for (const k of own.edited) if (a[k] != null) out[k] = a[k];
+  for (const k of IDENTITY) if (a[k] != null) out[k] = a[k];
+  out.heightCm = own.edited.has('heightCm') ? a.heightCm : Math.round(own.base.heightCm || 180);
+  out.weightKg = own.edited.has('weightKg') ? a.weightKg : A.weightForBuild(own.base.build, out.heightCm);
+  return out;
+}
 const GROUP_LABEL = { skin: 'Skin', face: 'Face', eyes: 'Eyes', hair: 'Hair', beard: 'Beard', body: 'Body', kit: 'Kit' };
 
 // The renderer's look for the current profile (the same mapping the server uses for matches).
 function lookOf(p) {
+  if (own && p === profile) return A.studioToLook(ownAppearance(), own.base);
   const a = (p && p.appearance) || {};
   let seed = 7; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const base = { skin: 2, hairStyle: 'crop', hairCol: 0, beardStyle: 'none', head: 0, eyes: 0, brows: 1, heightCm: 180, height: 15, build: 8, grey: 0, cel: 0, faceSeed: seed % 100000, age: a.age || 24 };
@@ -93,15 +107,17 @@ function onControl(e) {
   if (e.type === 'change' || el.type !== 'range') snapshot();
   const v = el.type === 'range' ? Number(el.value) : el.value;
   profile.appearance[el.dataset.k] = v;
+  if (own) own.edited.add(el.dataset.k);
   const out = document.querySelector(`[data-o="${el.dataset.k}"]`); if (out) out.textContent = el.dataset.unit ? `${v}${el.dataset.unit}` : `${Math.round(v * 100)}`;
   redraw();
 }
 
-function snapshot() { if (profile) { history.push(JSON.stringify({ profile, name })); if (history.length > 60) history.shift(); future = []; } }
-function restore(json) { const s = JSON.parse(json); profile = s.profile; name = s.name; syncControls(); redraw(); }
+const ownJson = () => own && { ...own, edited: [...own.edited] };
+function snapshot() { if (profile) { history.push(JSON.stringify({ profile, name, own: ownJson() })); if (history.length > 60) history.shift(); future = []; } }
+function restore(json) { const s = JSON.parse(json); profile = s.profile; name = s.name; own = s.own ? { ...s.own, edited: new Set(s.own.edited) } : null; syncControls(); redraw(); }
 function readIdentity() { const a = profile.appearance; a.age = Number($('age').value) || a.age; a.position = $('position').value; a.nationality = $('nation').value.trim().slice(0, 40); name = $('name').value.trim().slice(0, 80) || 'New Footballer'; }
 
-function setProfile(p, nm, id) { profile = JSON.parse(JSON.stringify(p)); if (nm) name = nm; if (id !== undefined) assetId = id; syncControls(); redraw(); }
+function setProfile(p, nm, id, keepOwn) { if (!keepOwn) own = null; profile = JSON.parse(JSON.stringify(p)); if (nm) name = nm; if (id !== undefined) assetId = id; syncControls(); redraw(); }
 
 function renderStatus() {
   const info = view ? view.info() : null, a = profile.appearance;
@@ -128,12 +144,43 @@ async function regen() {
 }
 async function save() {
   readIdentity();
+  if (own) return saveOwn();
   const body = { name, profile: { ...profile, assetId } };
   const j = assetId ? await api(`/api/studio/library/${encodeURIComponent(assetId)}`, 'PUT', body) : await api('/api/studio/generate', 'POST', { name, appearance: profile.appearance });
   if (!j.ok) return toast(j.error || 'Could not save', true);
   assetId = j.asset.assetId; profile = j.asset.profile;
   if (!body.profile.assetId) { await api(`/api/studio/library/${encodeURIComponent(assetId)}`, 'PUT', { name, profile: { ...profile, appearance: body.profile.appearance } }); }
   toast(`${name} saved to the library.`); renderStatus(); refreshLibrary();
+}
+
+async function openOwn() {
+  const pid = Number($('assignPlayer').value); if (!pid) return;
+  const j = await api(`/api/studio/player/${pid}`);
+  if (!j.ok) return toast(j.error || 'Could not open him', true);
+  snapshot();
+  const mine = (j.profile && j.profile.appearance) || {};
+  const edited = new Set(Object.keys(mine).filter(k => !IDENTITY.includes(k) && k !== 'kit' && k !== 'heightCm' && k !== 'weightKg'));
+  const shown = { ...A.lookToStudio(j.base), ...mine, kit: (profile && profile.appearance.kit) || mine.kit, age: j.age, position: j.position, nationality: j.nation || '' };
+  if (mine.heightCm != null && Math.round(mine.heightCm) !== Math.round(j.base.heightCm || 180)) edited.add('heightCm');
+  if (mine.weightKg != null && mine.weightKg !== A.weightForBuild(j.base.build, Math.round(mine.heightCm || j.base.heightCm || 180))) edited.add('weightKg');
+  setProfile({ schemaVersion: 1, playerId: pid, appearance: shown, locks: [] }, j.name, j.profile ? j.profile.assetId || null : null, true);
+  own = { playerId: pid, base: j.base, edited };
+  redraw(); toast(`${j.name}: his own look. Change anything, then Save to keep it.`);
+}
+async function saveOwn() {
+  const appearance = ownAppearance(), shown = profile.appearance;
+  if (!assetId) {                                           // a new library entry, then exactly his edits over it
+    const g = await api('/api/studio/generate', 'POST', { name, appearance });
+    if (!g.ok) return toast(g.error || 'Could not save', true);
+    assetId = g.asset.assetId;
+  }
+  const j = await api(`/api/studio/library/${encodeURIComponent(assetId)}`, 'PUT', { name, profile: { schemaVersion: 1, appearance, assetId } });
+  if (!j.ok) return toast(j.error || 'Could not save', true);
+  const a = await api(`/api/studio/player/${own.playerId}/assign`, 'POST', { assetId });
+  if (!a.ok) return toast(a.error || 'Could not give him the look', true);
+  await api('/api/autosave', 'POST', {});
+  profile.appearance = shown;   // keep showing every control, not only the changed ones
+  toast(`${name} saved. He looks like this on his card and in your matches.`); renderStatus(); loadSquad(); refreshLibrary();
 }
 
 // ── library ──
@@ -282,7 +329,7 @@ function wire() {
   $('search').oninput = () => { clearTimeout(refreshLibrary.t); refreshLibrary.t = setTimeout(refreshLibrary, 200); };
   $('libraryList').onclick = e => { const el = e.target.closest('[data-id]'); if (el) openAsset(el.dataset.id); };
   $('importFile').onchange = importFile; $('exportJson').onclick = exportJson; $('exportGlb').onclick = exportGlb; $('duplicate').onclick = duplicate; $('deleteBtn').onclick = remove;
-  $('assignBtn').onclick = assign; $('clearBtn').onclick = clearLook;
+  $('assignBtn').onclick = assign; $('openOwnBtn').onclick = openOwn; $('clearBtn').onclick = clearLook;
   for (const id of ['name', 'age', 'position', 'nation']) $(id).addEventListener('change', () => { readIdentity(); renderStatus(); });
 }
 

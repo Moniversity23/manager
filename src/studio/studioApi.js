@@ -115,7 +115,7 @@ function attachRoutes(route, store, worldFn, { save = () => {} } = {}) {
     const w = worldFn(); if (!w) return bad('No career in progress', 409);
     const p = w.players.get(Number(m[1])); if (!p) return bad('player_not_found', 404);
     const { mergeForRenderer } = require('./appearanceService');
-    return { ok: true, playerId: p.id, name: p.name, position: p.position, nation: p.nation, age: p.age, profile: p.studioProfile || null, look: mergeForRenderer(p) };
+    return { ok: true, playerId: p.id, name: p.name, position: p.position, nation: p.nation, age: p.age, profile: p.studioProfile || null, look: mergeForRenderer(p), base: mergeForRenderer({ ...p, studioProfile: null }) };
   }, { world: true });
   route('POST', /^\/api\/studio\/player\/(\d+)\/assign$/, async (m, body) => {
     const w = worldFn(); if (!w) return bad('No career in progress', 409);
